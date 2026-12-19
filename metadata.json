@@ -1,6 +1,6 @@
 {
-  "name": "KOKO — Pure Coconut Water",
-  "description": "One coconut. One bottle. Scroll to crack it open.",
+  "name": "Gáo xanh, dám nghĩ dám làm",
+  "description": "Đồ thủ công gáo dừa bền vững: chén gáo dừa, tô canh dừa lớn, chậu treo và phụ kiện gỗ dừa. Tự thiết kế chén với ảnh lồng và chữ khắc laser.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
