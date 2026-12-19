@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Menu, Moon, QrCode, ShoppingBag, Sun, X } from 'lucide-react';
 import { useCart } from '../context/CartContext';
-import { useLanguage } from '../context/LanguageContext';
+import { LANGUAGE_OPTIONS, useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 
 interface NavbarProps {
@@ -17,19 +17,28 @@ export function Navbar({ onOpenQr }: NavbarProps) {
   const navLinks = [
     { label: t.nav.shop, href: '#shop' },
     { label: t.nav.customizer, href: '#customizer' },
-    { label: lang === 'vi' ? 'Quy trình' : 'Process', href: '#process' },
+    { label: t.nav.process, href: '#process' },
     { label: t.nav.craft, href: '#craft' },
-    { label: lang === 'vi' ? 'Liên hệ' : 'Contact', href: '#contact' },
+    { label: t.nav.team, href: '#team' },
+    { label: t.nav.contact, href: '#contact' },
   ];
 
   const themeLabel =
     theme === 'dark'
       ? lang === 'vi'
         ? 'Chuyển sang giao diện sáng'
-        : 'Switch to light mode'
+        : lang === 'ru'
+          ? 'Светлая тема'
+          : lang === 'zh'
+            ? '切换为浅色模式'
+            : 'Switch to light mode'
       : lang === 'vi'
         ? 'Chuyển sang giao diện tối'
-        : 'Switch to dark mode';
+        : lang === 'ru'
+          ? 'Тёмная тема'
+          : lang === 'zh'
+            ? '切换为深色模式'
+            : 'Switch to dark mode';
 
   return (
     <header className="sticky top-0 z-40 bg-[#F9F5F0]/94 dark:bg-[#16110D]/94 backdrop-blur-md border-b border-[#E6D7C3] dark:border-[#3A2D23] transition-colors">
@@ -59,7 +68,7 @@ export function Navbar({ onOpenQr }: NavbarProps) {
         </a>
 
         {/* Zone 2: Concise single-line nav links */}
-        <nav className="hidden md:flex items-center gap-8" aria-label="Primary">
+        <nav className="hidden lg:flex items-center gap-6" aria-label="Primary">
           {navLinks.map((link) => (
             <a
               key={link.href}
@@ -92,30 +101,22 @@ export function Navbar({ onOpenQr }: NavbarProps) {
             aria-label="Language switcher"
             className="inline-flex items-center rounded-lg bg-[#E6D7C3]/70 dark:bg-[#2A2019] p-0.5 border border-[#D9C9B4] dark:border-[#4A3A2E]"
           >
-            <button
-              type="button"
-              onClick={() => setLang('vi')}
-              aria-pressed={lang === 'vi'}
-              className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
-                lang === 'vi'
-                  ? 'bg-[#F9F5F0] dark:bg-[#4A3222] text-[#4A3222] dark:text-[#F9F5F0] shadow-sm'
-                  : 'text-[#6E5544] dark:text-[#CBB69D] hover:text-[#4A3222] dark:hover:text-[#F9F5F0]'
-              }`}
-            >
-              VI
-            </button>
-            <button
-              type="button"
-              onClick={() => setLang('en')}
-              aria-pressed={lang === 'en'}
-              className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
-                lang === 'en'
-                  ? 'bg-[#F9F5F0] dark:bg-[#4A3222] text-[#4A3222] dark:text-[#F9F5F0] shadow-sm'
-                  : 'text-[#6E5544] dark:text-[#CBB69D] hover:text-[#4A3222] dark:hover:text-[#F9F5F0]'
-              }`}
-            >
-              EN
-            </button>
+            {LANGUAGE_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setLang(opt.id)}
+                aria-pressed={lang === opt.id}
+                title={opt.name}
+                className={`px-1.5 sm:px-2 py-1 text-[10px] sm:text-[11px] font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                  lang === opt.id
+                    ? 'bg-[#F9F5F0] dark:bg-[#4A3222] text-[#4A3222] dark:text-[#F9F5F0] shadow-sm'
+                    : 'text-[#6E5544] dark:text-[#CBB69D] hover:text-[#4A3222] dark:hover:text-[#F9F5F0]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
 
           <button
@@ -145,7 +146,7 @@ export function Navbar({ onOpenQr }: NavbarProps) {
             type="button"
             onClick={() => setMobileOpen((o) => !o)}
             aria-label={mobileOpen ? t.nav.closeMenu : t.nav.openMenu}
-            className="md:hidden p-2 rounded-lg text-[#4A3222] dark:text-[#F9F5F0] hover:bg-[#E6D7C3]/60 dark:hover:bg-[#2A2019] transition-colors cursor-pointer"
+            className="lg:hidden p-2 rounded-lg text-[#4A3222] dark:text-[#F9F5F0] hover:bg-[#E6D7C3]/60 dark:hover:bg-[#2A2019] transition-colors cursor-pointer"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -156,7 +157,7 @@ export function Navbar({ onOpenQr }: NavbarProps) {
       {mobileOpen && (
         <nav
           aria-label="Mobile"
-          className="md:hidden border-t border-[#E6D7C3] dark:border-[#3A2D23] bg-[#F9F5F0] dark:bg-[#16110D] px-4 py-3 flex flex-col gap-1"
+          className="lg:hidden border-t border-[#E6D7C3] dark:border-[#3A2D23] bg-[#F9F5F0] dark:bg-[#16110D] px-4 py-3 flex flex-col gap-1"
         >
           {navLinks.map((link) => (
             <a

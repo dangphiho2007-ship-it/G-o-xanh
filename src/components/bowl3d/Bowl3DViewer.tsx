@@ -7,7 +7,6 @@ import type {
   EngravingColor,
   EngravingPosition,
   ImageBlendMode,
-  LogoPlacement,
 } from '../../types';
 import {
   createCoconutExteriorTextures,
@@ -16,8 +15,9 @@ import {
   createRimTexture,
   drawFrontEngravingCanvas,
   drawInsideLogoCanvas,
-  drawSideLogoCanvas,
 } from './textures';
+
+import type { Language } from '../../context/LanguageContext';
 
 export type BowlCameraPreset = 'hero' | 'front' | 'side' | 'top';
 
@@ -28,14 +28,16 @@ export interface Bowl3DViewerHandle {
 }
 
 export interface Bowl3DViewerProps {
-  lang: 'vi' | 'en';
+  lang: Language;
   isDark: boolean;
   visualScale: number;
   diameterCm: number;
   radiusCm: number;
   userImage: HTMLImageElement | null;
   hasCustomImage: boolean;
-  logoPlacement: LogoPlacement;
+  brandLogoImage: HTMLImageElement | null;
+  showBrandLogo: boolean;
+  brandLogoSide: 'right' | 'left';
   imgOffset: { x: number; y: number };
   imgScale: number;
   imgRotation: number;
@@ -59,7 +61,8 @@ const CAMERA_PRESETS: Record<
   BowlCameraPreset,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
-  hero: { pos: [1.05, 1.85, 4.35], target: [0, 0.58, 0] },
+  // Elevated 3/4 front view shows BOTH front engraving + brand logo AND printed art inside the bowl!
+  hero: { pos: [0.32, 2.38, 4.18], target: [0, 0.56, 0] },
   front: { pos: [0, 0.96, 4.5], target: [0, 0.62, 0] },
   side: {
     pos: [Math.sin(SIDE_LOGO_PHI) * 4.45, 1.08, Math.cos(SIDE_LOGO_PHI) * 4.45],
@@ -203,7 +206,9 @@ export const Bowl3DViewer = forwardRef<Bowl3DViewerHandle, Bowl3DViewerProps>(
       radiusCm,
       userImage,
       hasCustomImage,
-      logoPlacement,
+      brandLogoImage,
+      showBrandLogo,
+      brandLogoSide,
       imgOffset,
       imgScale,
       imgRotation,
@@ -779,7 +784,7 @@ export const Bowl3DViewer = forwardRef<Bowl3DViewerHandle, Bowl3DViewerProps>(
       const api = sceneApiRef.current;
       if (!api) return;
 
-      // 1. Update front exterior laser engraving
+      // 1. Update front exterior laser engraving + fixed Gáo Xanh brand logo right beside it
       drawFrontEngravingCanvas(api.frontCanvas, engravingText, {
         fontFamily: engravingFontFamily,
         fontWeight: engravingFontWeight,
@@ -787,13 +792,14 @@ export const Bowl3DViewer = forwardRef<Bowl3DViewerHandle, Bowl3DViewerProps>(
         position: engravingPosition,
         colorMode: engravingColor,
         offsetY: engravingOffsetY,
+        brandLogoImage,
+        showBrandLogo,
+        brandLogoSide,
       });
       api.frontTex.needsUpdate = true;
 
-      // 2. Update interior vs side logo
-      const showInside = hasCustomImage && !!userImage && logoPlacement === 'inside';
-      const showSide = hasCustomImage && !!userImage && logoPlacement === 'side';
-
+      // 2. Customer's printed image ALWAYS goes inside the bowl cavity (lòng tô)
+      const showInside = hasCustomImage && !!userImage;
       api.insideMesh.visible = showInside;
       if (showInside) {
         drawInsideLogoCanvas(api.insideCanvas, userImage, {
@@ -806,21 +812,14 @@ export const Bowl3DViewer = forwardRef<Bowl3DViewerHandle, Bowl3DViewerProps>(
         api.insideTex.needsUpdate = true;
       }
 
-      api.sideMesh.visible = showSide;
-      if (showSide) {
-        drawSideLogoCanvas(api.sideCanvas, userImage, {
-          offset: imgOffset,
-          scale: imgScale,
-          rotation: imgRotation,
-          opacity: imgOpacity,
-          blendMode,
-        });
-        api.sideTex.needsUpdate = true;
-      }
+      // Hide unused side decal mesh since brand emblem sits neatly beside the front text
+      api.sideMesh.visible = false;
 
       api.requestRender();
     }, [
       blendMode,
+      brandLogoImage,
+      brandLogoSide,
       engravingColor,
       engravingFontFamily,
       engravingFontSize,
@@ -834,7 +833,7 @@ export const Bowl3DViewer = forwardRef<Bowl3DViewerHandle, Bowl3DViewerProps>(
       imgOpacity,
       imgRotation,
       imgScale,
-      logoPlacement,
+      showBrandLogo,
       userImage,
     ]);
 
@@ -844,11 +843,43 @@ export const Bowl3DViewer = forwardRef<Bowl3DViewerHandle, Bowl3DViewerProps>(
     };
 
     const presetButtons: Array<{ id: BowlCameraPreset; label: string }> = [
-      { id: 'hero', label: lang === 'vi' ? 'Góc 3/4' : '3/4 View' },
-      { id: 'front', label: lang === 'vi' ? 'Mặt trước (chữ)' : 'Front (Text)' },
-      { id: 'side', label: lang === 'vi' ? 'Hông (logo)' : 'Side (Logo)' },
-      { id: 'top', label: lang === 'vi' ? 'Lòng tô' : 'Top Inside' },
+      {
+        id: 'hero',
+        label:
+          lang === 'vi' ? 'Góc 3/4' : lang === 'ru' ? 'Ракурс 3/4' : lang === 'zh' ? '3/4 视角' : '3/4 View',
+      },
+      {
+        id: 'front',
+        label:
+          lang === 'vi'
+            ? 'Mặt trước (chữ & logo)'
+            : lang === 'ru'
+              ? 'Спереди (текст и лого)'
+              : lang === 'zh'
+                ? '正面（刻字与标志）'
+                : 'Front (Text & Logo)',
+      },
+      {
+        id: 'top',
+        label:
+          lang === 'vi'
+            ? 'Lòng tô (hình in)'
+            : lang === 'ru'
+              ? 'Внутри (рисунок)'
+              : lang === 'zh'
+                ? '碗内（印花）'
+                : 'Inside (Art)',
+      },
     ];
+
+    const resetLabel =
+      lang === 'vi'
+        ? 'Đặt lại góc nhìn'
+        : lang === 'ru'
+          ? 'Сбросить ракурс'
+          : lang === 'zh'
+            ? '重置视角'
+            : 'Reset camera';
 
     return (
       <div className="relative w-full aspect-square bg-[#F2EBE1] dark:bg-[#1C1611] overflow-hidden select-none">
@@ -857,7 +888,11 @@ export const Bowl3DViewer = forwardRef<Bowl3DViewerHandle, Bowl3DViewerProps>(
             <p className="text-sm font-medium">
               {lang === 'vi'
                 ? 'Trình duyệt chưa hỗ trợ WebGL 3D. Vui lòng chuyển sang chế độ 2D Mặt trước hoặc 2D Lòng tô.'
-                : '3D WebGL is unavailable on this browser. Please use 2D Front or 2D Inside view.'}
+                : lang === 'ru'
+                  ? 'WebGL 3D недоступен. Используйте 2D-вид спереди или внутри чаши.'
+                  : lang === 'zh'
+                    ? '当前浏览器不支持 WebGL 3D，请切换至 2D 正面或 2D 碗内视图。'
+                    : '3D WebGL is unavailable on this browser. Please use 2D Front or 2D Inside view.'}
             </p>
           </div>
         ) : (
@@ -891,8 +926,8 @@ export const Bowl3DViewer = forwardRef<Bowl3DViewerHandle, Bowl3DViewerProps>(
           <button
             type="button"
             onClick={() => handlePresetClick('hero')}
-            title={lang === 'vi' ? 'Đặt lại góc nhìn' : 'Reset camera'}
-            aria-label={lang === 'vi' ? 'Đặt lại góc nhìn' : 'Reset camera'}
+            title={resetLabel}
+            aria-label={resetLabel}
             className="p-1.5 rounded-lg text-[#6E5544] dark:text-[#D1BFA9] hover:bg-[#E6D7C3] dark:hover:bg-[#3A2D23] cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />

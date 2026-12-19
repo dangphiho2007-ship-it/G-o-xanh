@@ -37,6 +37,7 @@ import {
   ENGRAVING_FEE,
   ENGRAVING_FONTS,
   ENGRAVING_POSITIONS,
+  formatVnd,
   IMAGE_INLAY_FEE,
 } from '../data/products';
 import type {
@@ -45,7 +46,6 @@ import type {
   EngravingFontId,
   EngravingPosition,
   ImageBlendMode,
-  LogoPlacement,
 } from '../types';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -156,6 +156,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bowlImgRef = useRef<HTMLImageElement | null>(null);
   const userImgRef = useRef<HTMLImageElement | null>(null);
+  const brandLogoImgRef = useRef<HTMLImageElement | null>(null);
   const dragStateRef = useRef<{
     active: boolean;
     pointerId: number;
@@ -179,11 +180,10 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
   const [sizeId, setSizeId] = useState<BowlSizeId>(preferredSize || 'medium');
   const [bowlImgReady, setBowlImgReady] = useState(false);
 
-  // Uploaded image / logo state
+  // Uploaded image / artwork state (always printed INSIDE the bowl cavity)
   const [uploadedImageName, setUploadedImageName] = useState<string>('');
   const [hasCustomImage, setHasCustomImage] = useState(false);
   const [imageTick, setImageTick] = useState(0);
-  const [logoPlacement, setLogoPlacement] = useState<LogoPlacement>('side');
   const [imgOffset, setImgOffset] = useState({ x: 0, y: 0 });
   const [imgScale, setImgScale] = useState(1.0);
   const [imgRotation, setImgRotation] = useState(0);
@@ -191,7 +191,10 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
   const [blendMode, setBlendMode] = useState<ImageBlendMode>('source-over');
   const [cropModalOpen, setCropModalOpen] = useState(false);
 
-  // Engraving state (always positioned on the OUTER FRONT wall of the bowl)
+  // Brand logo + engraving state (always positioned together on the OUTER FRONT wall)
+  const [brandLogoTick, setBrandLogoTick] = useState(0);
+  const [showBrandLogo, setShowBrandLogo] = useState(true);
+  const [brandLogoSide, setBrandLogoSide] = useState<'right' | 'left'>('right');
   const [engravingText, setEngravingText] = useState(t.customizer.defaultEngravingText);
   const [engravingFontId, setEngravingFontId] = useState<EngravingFontId>('script');
   const [engravingFontSize, setEngravingFontSize] = useState(28);
@@ -252,25 +255,39 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
     };
   }, []);
 
-  // Pre-load the brand Gáo Xanh logo once on mount so the bowl showcases BOTH front text & side logo right away
+  // Preload fixed Gáo Xanh brand logo (rendered beside front engraved text)
   useEffect(() => {
     let active = true;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
+      if (!active) return;
+      brandLogoImgRef.current = img;
+      setBrandLogoTick((v) => v + 1);
+    };
+    img.src = BRAND_LOGO_SRC;
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Preload crisp lotus lacquer sample inside the bowl cavity so both artwork & front logo+text appear immediately
+  useEffect(() => {
+    let active = true;
+    const img = new Image();
+    img.onload = () => {
       if (!active || userImgRef.current) return;
       userImgRef.current = img;
-      setUploadedImageName('Logo Gáo Xanh');
+      setUploadedImageName('Hoa sen sơn mài (mẫu)');
       setHasCustomImage(true);
-      setLogoPlacement('side');
-      setImgScale(1.38); // crops cream margins cleanly to circular green emblem
+      setImgScale(1.02);
       setImgOffset({ x: 0, y: 0 });
       setImgRotation(0);
       setImgOpacity(1.0);
       setBlendMode('source-over');
       setImageTick((v) => v + 1);
     };
-    img.src = BRAND_LOGO_SRC;
+    img.src = SAMPLE_LOTUS_LACQUER_SVG;
     return () => {
       active = false;
     };
@@ -323,7 +340,9 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
           caliperLabel: `Ø ${selectedSize.diameterCm} cm  ·  ${t.customizer.caliperInner} ${selectedSize.radiusCm} cm`,
           userImage: userImgRef.current,
           hasCustomImage,
-          logoPlacement,
+          brandLogoImage: brandLogoImgRef.current,
+          showBrandLogo: showBrandLogo && brandLogoTick >= 0,
+          brandLogoSide,
           imgOffset,
           imgScale,
           imgRotation,
@@ -336,14 +355,10 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
           engravingPosition,
           engravingColor,
           engravingOffsetY,
-          sideHintLabel:
+          hintLabel:
             lang === 'vi'
-              ? 'Mặt trước khắc chữ · Logo bên hông tô'
-              : 'Front text engraving · Side logo badge',
-          insideHintLabel:
-            lang === 'vi'
-              ? 'Mặt trước khắc chữ · Logo nằm trong lòng tô'
-              : 'Front text engraving · Logo inside bowl',
+              ? 'Mặt trước: Chữ khắc & Logo Gáo Xanh · Trong lòng tô: Hình in của bạn'
+              : 'Front: Engraved text & Gáo Xanh logo · Inside: Your artwork',
         });
         ctx.restore();
         return;
@@ -424,7 +439,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
       ctx.clip();
 
       const userImg = userImgRef.current;
-      if (hasCustomImage && userImg && logoPlacement === 'inside') {
+      if (hasCustomImage && userImg) {
         const minFit = Math.max(
           (innerR * 2) / userImg.naturalWidth,
           (innerR * 2) / userImg.naturalHeight
@@ -484,17 +499,6 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
           ctx.fillStyle = cavityShadow;
           ctx.fillRect(cx - innerR, cy - innerR, innerR * 2, innerR * 2);
         }
-      } else if (hasCustomImage && logoPlacement === 'side') {
-        // Gentle centered note reminding user logo is placed on the outer side wall
-        const note =
-          lang === 'vi'
-            ? 'Logo đang đặt bên hông tô'
-            : 'Logo is placed on the side wall';
-        ctx.font = '600 13px "Plus Jakarta Sans", sans-serif';
-        ctx.fillStyle = 'rgba(249, 245, 240, 0.88)';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(note, cx, cy);
       }
 
       ctx.beginPath();
@@ -516,7 +520,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
           : 'rgba(249, 245, 240, 0.62)';
         ctx.stroke();
 
-        if (hasCustomImage && logoPlacement === 'inside') {
+        if (hasCustomImage) {
           ctx.strokeStyle = isDragging
             ? 'rgba(255, 255, 255, 0.45)'
             : 'rgba(255, 255, 255, 0.24)';
@@ -533,11 +537,11 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
         }
         ctx.restore();
 
-        // Top badge noting where the front engraving lives
+        // Top badge noting where the front engraving & brand logo live
         const noteTop =
           lang === 'vi'
-            ? 'Chữ khắc nằm ở mặt trước thân tô (xem ở 3D / 2D Mặt trước)'
-            : 'Text is engraved on the front wall (see 3D / 2D Front)';
+            ? 'Chữ khắc & Logo Gáo Xanh nằm ở mặt trước (xem 3D / 2D Mặt trước)'
+            : 'Text & Gáo Xanh logo sit on the front wall (see 3D / 2D Front)';
         ctx.save();
         ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
         const nw = ctx.measureText(noteTop).width;
@@ -587,6 +591,8 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
     [
       blendMode,
       bowlImgReady,
+      brandLogoSide,
+      brandLogoTick,
       engravingColor,
       engravingFontSize,
       engravingOffsetY,
@@ -603,11 +609,11 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
       isDark,
       isDragging,
       lang,
-      logoPlacement,
       outerR,
       previewMode,
       selectedFont,
       selectedSize,
+      showBrandLogo,
       showGuide,
       t.customizer.caliperInner,
     ]
@@ -707,21 +713,11 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
     setImageTick((v) => v + 1);
   };
 
-  const handleLogoPlacementChange = (placement: LogoPlacement) => {
-    setLogoPlacement(placement);
-    if (previewMode === '3d') {
-      viewer3DRef.current?.setCameraPreset(placement === 'inside' ? 'top' : 'side');
-    } else if (placement === 'inside' && previewMode === '2d-front') {
-      setPreviewMode('2d-top');
-    } else if (placement === 'side' && previewMode === '2d-top') {
-      setPreviewMode('2d-front');
-    }
-  };
-
   const handleResetDesign = () => {
     handleRemoveImage();
     setSizeId('medium');
-    setLogoPlacement('side');
+    setShowBrandLogo(true);
+    setBrandLogoSide('right');
     setEngravingText('');
     setEngravingFontId('script');
     setEngravingFontSize(28);
@@ -743,7 +739,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
   };
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (!hasCustomImage || previewMode !== '2d-top' || logoPlacement !== 'inside') return;
+    if (!hasCustomImage || previewMode !== '2d-top') return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     canvas.setPointerCapture(e.pointerId);
@@ -795,12 +791,12 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
     }
 
     const logoPlacementLabel =
-      logoPlacement === 'side'
-        ? lang === 'vi'
-          ? 'Bên cạnh tô'
-          : 'Side wall'
-        : lang === 'vi'
-          ? 'Trong lòng tô'
+      lang === 'vi'
+        ? showBrandLogo
+          ? `Hình trong lòng tô · Logo Gáo Xanh (${brandLogoSide === 'right' ? 'bên phải' : 'bên trái'} chữ)`
+          : 'Hình trong lòng tô'
+        : showBrandLogo
+          ? `Inside bowl · Gáo Xanh logo (${brandLogoSide} of text)`
           : 'Inside bowl';
 
     addCustomBowl({
@@ -816,7 +812,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
         engravingFee,
         hasCustomImage,
         uploadedImageName: uploadedImageName || undefined,
-        logoPlacement,
+        logoPlacement: 'inside',
         logoPlacementLabel,
         engravingText: trimmedText,
         engravingFontId: engravingFontId,
@@ -833,9 +829,42 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
   };
 
   const modeTabs: Array<{ id: PreviewMode; label: string; icon: typeof Box }> = [
-    { id: '3d', label: lang === 'vi' ? 'Mô hình 3D' : '3D Model', icon: Box },
-    { id: '2d-front', label: lang === 'vi' ? '2D Mặt trước' : '2D Front', icon: Layers },
-    { id: '2d-top', label: lang === 'vi' ? '2D Lòng tô' : '2D Inside', icon: Circle },
+    {
+      id: '3d',
+      label:
+        lang === 'vi'
+          ? 'Mô hình 3D'
+          : lang === 'ru'
+            ? '3D-модель'
+            : lang === 'zh'
+              ? '3D 模型'
+              : '3D Model',
+      icon: Box,
+    },
+    {
+      id: '2d-front',
+      label:
+        lang === 'vi'
+          ? '2D Mặt trước'
+          : lang === 'ru'
+            ? '2D Спереди'
+            : lang === 'zh'
+              ? '2D 正面'
+              : '2D Front',
+      icon: Layers,
+    },
+    {
+      id: '2d-top',
+      label:
+        lang === 'vi'
+          ? '2D Lòng tô'
+          : lang === 'ru'
+            ? '2D Внутри'
+            : lang === 'zh'
+              ? '2D 碗内'
+              : '2D Inside',
+      icon: Circle,
+    },
   ];
 
   return (
@@ -853,9 +882,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
             {t.customizer.title}
           </h2>
           <p className="mt-3 text-[15px] sm:text-base text-[#6E5544] dark:text-[#D1BFA9] leading-relaxed">
-            {lang === 'vi'
-              ? 'Xoay xem mô hình 3D hoặc chuyển sang 2D Mặt trước / 2D Lòng tô. Chữ khắc hiển thị trực tiếp phía trước tô, còn logo đặt linh hoạt bên cạnh hông hoặc trong lòng tô.'
-              : 'Rotate the interactive 3D bowl or switch to 2D Front / 2D Inside. Your laser engraving sits on the front exterior while your logo rests on the side wall or inside cavity.'}
+            {t.customizer.subtitle}
           </p>
         </Reveal>
 
@@ -903,7 +930,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
                         : 'text-[#4A3222] dark:text-[#EFE4D6]'
                     }`}
                   >
-                    ${opt.basePrice}
+                    {formatVnd(opt.basePrice)}
                   </div>
                 </button>
               );
@@ -961,7 +988,9 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
                     radiusCm={selectedSize.radiusCm}
                     userImage={userImgRef.current}
                     hasCustomImage={hasCustomImage && imageTick >= 0}
-                    logoPlacement={logoPlacement}
+                    brandLogoImage={brandLogoImgRef.current}
+                    showBrandLogo={showBrandLogo && brandLogoTick >= 0}
+                    brandLogoSide={brandLogoSide}
                     imgOffset={imgOffset}
                     imgScale={imgScale}
                     imgRotation={imgRotation}
@@ -989,7 +1018,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
                       selectedSize.diameterCm
                     )}
                     className={`block w-full aspect-square touch-none select-none ${
-                      previewMode === '2d-top' && hasCustomImage && logoPlacement === 'inside'
+                      previewMode === '2d-top' && hasCustomImage
                         ? isDragging
                           ? 'cursor-grabbing'
                           : 'cursor-grab'
@@ -1012,13 +1041,13 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
                     <span>
                       {previewMode === '3d'
                         ? lang === 'vi'
-                          ? 'Kéo xoay 360° hoặc kéo thanh lên/xuống bên cạnh tô'
-                          : 'Drag to orbit 360° or use the vertical slider beside the bowl'
+                          ? 'Kéo xoay 360° để xem cả chữ + logo mặt trước & hình in trong lòng tô'
+                          : 'Drag to orbit 360° to view front text + logo and artwork inside'
                         : previewMode === '2d-front'
                           ? lang === 'vi'
-                            ? 'Kéo thanh lên/xuống bên cạnh để chỉnh vị trí chữ hoặc logo'
-                            : 'Use the vertical slider beside the bowl to shift text or logo'
-                          : hasCustomImage && logoPlacement === 'inside'
+                            ? 'Kéo thanh lên/xuống bên cạnh để chỉnh vị trí chữ khắc & logo Gáo Xanh'
+                            : 'Use the vertical slider to shift engraved text & brand logo together'
+                          : hasCustomImage
                             ? t.customizer.dragHintWithImage
                             : t.customizer.dragHintEmpty}
                     </span>
@@ -1051,12 +1080,12 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
                     ? [
                         { id: 'angle', label: lang === 'vi' ? 'Góc tô' : 'Tilt' },
                         { id: 'text', label: lang === 'vi' ? 'Chữ' : 'Text' },
-                        { id: 'logo', label: 'Logo' },
+                        { id: 'logo', label: lang === 'vi' ? 'Hình' : 'Art' },
                       ]
                     : previewMode === '2d-front'
                       ? [
                           { id: 'text', label: lang === 'vi' ? 'Chữ' : 'Text' },
-                          { id: 'logo', label: 'Logo' },
+                          { id: 'logo', label: lang === 'vi' ? 'Hình' : 'Art' },
                         ]
                       : undefined;
 
@@ -1098,14 +1127,14 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
                       modes={modes}
                       activeMode={effectiveMode}
                       onModeChange={(id) => setRailMode(id as 'angle' | 'text' | 'logo')}
-                      ariaLabel={lang === 'vi' ? 'Thanh kéo chữ khắc lên xuống' : 'Vertical engraving position slider'}
+                      ariaLabel={lang === 'vi' ? 'Thanh kéo chữ khắc & logo mặt trước lên xuống' : 'Vertical front engraving & logo position slider'}
                     />
                   );
                 }
 
                 return (
                   <VerticalBowlSlider
-                    label="Logo"
+                    label={lang === 'vi' ? 'Hình' : 'Art'}
                     topLabel={lang === 'vi' ? 'Lên' : 'Up'}
                     bottomLabel={lang === 'vi' ? 'Xuống' : 'Down'}
                     value={Math.round(-imgOffset.y)}
@@ -1117,7 +1146,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
                     modes={modes}
                     activeMode={effectiveMode}
                     onModeChange={(id) => setRailMode(id as 'angle' | 'text' | 'logo')}
-                    ariaLabel={lang === 'vi' ? 'Thanh kéo logo lên xuống' : 'Vertical logo position slider'}
+                    ariaLabel={lang === 'vi' ? 'Thanh kéo hình in trong lòng tô lên xuống' : 'Vertical artwork position slider'}
                   />
                 );
               })()}
@@ -1128,7 +1157,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
           <div className="lg:col-span-5 flex flex-col gap-5">
             <div className="flex items-center justify-between px-1">
               <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#5C735B] dark:text-[#9FC29D]">
-                {lang === 'vi' ? 'Khu vực chỉnh logo & chữ khắc' : 'Logo & Front Engraving'}
+                {lang === 'vi' ? 'Hình in lòng tô & Chữ + Logo mặt trước' : 'Inside Art & Front Text + Logo'}
               </span>
               <span className="text-[11px] text-[#705A4A] dark:text-[#BCA68E]">
                 {lang === 'vi' ? 'Kéo lên / xuống để chỉnh' : 'Scroll to adjust'}
@@ -1136,47 +1165,21 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
             </div>
 
             <div className="studio-scroll max-h-[480px] lg:max-h-[540px] overflow-y-auto pr-2 space-y-5 rounded-2xl">
-              {/* Step 2: Logo / Artwork Placement (Inside or Side) */}
+              {/* Step 2: Custom Printed Artwork (ALWAYS Inside Bowl Cavity) */}
               <div className="bg-[#F9F5F0] dark:bg-[#231B15] border border-[#D9C9B4] dark:border-[#3E3026] rounded-2xl p-5 sm:p-6">
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between mb-1.5">
                   <h3 className="text-lg font-semibold text-[#2E1E14] dark:text-[#F9F5F0]">
                     {t.customizer.step2Title}
                   </h3>
-                  <span className="text-xs font-medium text-[#705A4A] dark:text-[#BCA68E] tabular-nums shrink-0 ml-2">
-                    +${IMAGE_INLAY_FEE}
+                  <span className="text-xs font-medium text-[#5C735B] dark:text-[#9FC29D] tabular-nums shrink-0 ml-2">
+                    {IMAGE_INLAY_FEE > 0 ? `+${formatVnd(IMAGE_INLAY_FEE)}` : t.customizer.includedLabel}
                   </span>
                 </div>
-
-                {/* Placement Toggle: Side vs Inside */}
-                <div className="mb-4">
-                  <span className="block text-xs font-medium text-[#4A3222] dark:text-[#EFE4D6] mb-1.5">
-                    {lang === 'vi' ? 'Chọn vị trí đặt logo' : 'Logo Placement'}
-                  </span>
-                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#E6D7C3]/70 dark:bg-[#18120E]">
-                    <button
-                      type="button"
-                      onClick={() => handleLogoPlacementChange('side')}
-                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                        logoPlacement === 'side'
-                          ? 'bg-[#4A3222] dark:bg-[#E6D7C3] text-[#F9F5F0] dark:text-[#2E1E14] shadow-sm'
-                          : 'text-[#6E5544] dark:text-[#CBB69D] hover:text-[#4A3222] dark:hover:text-[#F9F5F0]'
-                      }`}
-                    >
-                      {lang === 'vi' ? 'Bên cạnh (hông tô)' : 'Side Wall'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleLogoPlacementChange('inside')}
-                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                        logoPlacement === 'inside'
-                          ? 'bg-[#4A3222] dark:bg-[#E6D7C3] text-[#F9F5F0] dark:text-[#2E1E14] shadow-sm'
-                          : 'text-[#6E5544] dark:text-[#CBB69D] hover:text-[#4A3222] dark:hover:text-[#F9F5F0]'
-                      }`}
-                    >
-                      {lang === 'vi' ? 'Trong lòng tô' : 'Inside Bowl'}
-                    </button>
-                  </div>
-                </div>
+                <p className="text-xs text-[#705A4A] dark:text-[#BCA68E] mb-4">
+                  {lang === 'vi'
+                    ? 'Tải ảnh bạn muốn in (cắt lưới tròn sắc nét). Hình in luôn hiển thị trực tiếp bên trong lòng tô.'
+                    : 'Upload the artwork to print inside the bowl cavity using the circular grid cropper.'}
+                </p>
 
                 <input
                   ref={fileInputRef}
@@ -1474,8 +1477,8 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
                   <h3 className="text-lg font-semibold text-[#2E1E14] dark:text-[#F9F5F0]">
                     {t.customizer.step3Title}
                   </h3>
-                  <span className="text-xs font-medium text-[#705A4A] dark:text-[#BCA68E] tabular-nums shrink-0 ml-2">
-                    +${ENGRAVING_FEE}
+                  <span className="text-xs font-medium text-[#5C735B] dark:text-[#9FC29D] tabular-nums shrink-0 ml-2">
+                    {ENGRAVING_FEE > 0 ? `+${formatVnd(ENGRAVING_FEE)}` : t.customizer.includedLabel}
                   </span>
                 </div>
 
@@ -1509,6 +1512,74 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
                         className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-[#FFFFFF] dark:bg-[#18120E] border border-[#D9C9B4] dark:border-[#4A3A2E] text-sm text-[#2E1E14] dark:text-[#F9F5F0] placeholder:text-[#A4907E] dark:placeholder:text-[#8E7A68] focus:border-[#5C735B] dark:focus:border-[#9FC29D] focus:outline-none"
                       />
                     </div>
+                  </div>
+
+                  {/* Fixed Brand Logo beside Front Engraved Text */}
+                  <div className="rounded-xl bg-[#F2EBE1]/80 dark:bg-[#18120E] border border-[#D9C9B4] dark:border-[#3E3026] p-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-8 h-8 rounded-full overflow-hidden ring-1 ring-[#D9C9B4] dark:ring-[#5C493A] bg-[#F5F0E6] shrink-0 flex items-center justify-center">
+                          <img
+                            src={BRAND_LOGO_SRC}
+                            alt="Gáo Xanh"
+                            className="w-full h-full object-cover scale-[1.4]"
+                          />
+                        </span>
+                        <div className="min-w-0">
+                          <span className="block text-xs font-semibold text-[#4A3222] dark:text-[#EFE4D6] truncate">
+                            {lang === 'vi'
+                              ? 'Logo thương hiệu cạnh chữ khắc'
+                              : 'Brand logo beside engraved text'}
+                          </span>
+                          <span className="block text-[10px] text-[#705A4A] dark:text-[#BCA68E]">
+                            {lang === 'vi' ? 'Gáo Xanh · mặt trước tô' : 'Gáo Xanh · front wall'}
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowBrandLogo((v) => !v)}
+                        className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer shrink-0 ${
+                          showBrandLogo
+                            ? 'bg-[#5C735B] text-[#F9F5F0]'
+                            : 'bg-[#E6D7C3] dark:bg-[#2A2019] text-[#6E5544] dark:text-[#CBB69D]'
+                        }`}
+                      >
+                        {showBrandLogo
+                          ? lang === 'vi'
+                            ? 'Đang bật'
+                            : 'Shown'
+                          : lang === 'vi'
+                            ? 'Đã ẩn'
+                            : 'Hidden'}
+                      </button>
+                    </div>
+                    {showBrandLogo && (
+                      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-[#E6D7C3]/70 dark:bg-[#231B15]">
+                        <button
+                          type="button"
+                          onClick={() => setBrandLogoSide('right')}
+                          className={`py-1.5 px-2.5 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                            brandLogoSide === 'right'
+                              ? 'bg-[#4A3222] dark:bg-[#E6D7C3] text-[#F9F5F0] dark:text-[#2E1E14] shadow-sm'
+                              : 'text-[#6E5544] dark:text-[#CBB69D] hover:text-[#4A3222] dark:hover:text-[#F9F5F0]'
+                          }`}
+                        >
+                          {lang === 'vi' ? 'Bên phải chữ' : 'Right of text'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBrandLogoSide('left')}
+                          className={`py-1.5 px-2.5 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                            brandLogoSide === 'left'
+                              ? 'bg-[#4A3222] dark:bg-[#E6D7C3] text-[#F9F5F0] dark:text-[#2E1E14] shadow-sm'
+                              : 'text-[#6E5544] dark:text-[#CBB69D] hover:text-[#4A3222] dark:hover:text-[#F9F5F0]'
+                          }`}
+                        >
+                          {lang === 'vi' ? 'Bên trái chữ' : 'Left of text'}
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   {/* Engraving Finish: Gold vs Dark Laser */}
@@ -1655,31 +1726,18 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
                       selectedSize.radiusCm
                     )}
                   </span>
-                  <span className="tabular-nums font-medium">${selectedSize.basePrice}.00</span>
+                  <span className="tabular-nums font-medium">{formatVnd(selectedSize.basePrice)}</span>
                 </div>
                 <div className="flex items-center justify-between text-[#E6D7C3]">
-                  <span>
-                    {t.customizer.summaryInlayLine} (
-                    {logoPlacement === 'side'
-                      ? lang === 'vi'
-                        ? 'bên cạnh'
-                        : 'side'
-                      : lang === 'vi'
-                        ? 'trong lòng'
-                        : 'inside'}
-                    )
-                  </span>
-                  <span className="tabular-nums font-medium">
-                    {inlayFee > 0 ? `+$${inlayFee}.00` : '—'}
+                  <span>{t.customizer.summaryInlayLine}</span>
+                  <span className="tabular-nums font-medium text-[#9FC29D]">
+                    {inlayFee > 0 ? `+${formatVnd(inlayFee)}` : t.customizer.includedLabel}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-[#E6D7C3]">
-                  <span>
-                    {t.customizer.summaryEngravingLine} (
-                    {lang === 'vi' ? 'mặt trước' : 'front'})
-                  </span>
-                  <span className="tabular-nums font-medium">
-                    {engravingFee > 0 ? `+$${engravingFee}.00` : '—'}
+                  <span>{t.customizer.summaryEngravingLine}</span>
+                  <span className="tabular-nums font-medium text-[#9FC29D]">
+                    {engravingFee > 0 ? `+${formatVnd(engravingFee)}` : t.customizer.includedLabel}
                   </span>
                 </div>
               </div>
@@ -1689,7 +1747,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
                   {t.customizer.customTotal}
                 </span>
                 <span className="text-3xl font-serif-display font-semibold tabular-nums">
-                  ${totalPrice}.00
+                  {formatVnd(totalPrice)}
                 </span>
               </div>
 

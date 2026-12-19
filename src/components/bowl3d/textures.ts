@@ -388,7 +388,60 @@ export function drawSideLogoCanvas(
   ctx.stroke();
 }
 
-/** Renders the laser engraving text directly onto the transparent curved front-wall canvas */
+/** Renders the fixed Gáo Xanh brand emblem cropped cleanly to a circular badge beside the front text */
+export function drawBrandLogoBadgeCanvas(
+  canvas: HTMLCanvasElement,
+  image: HTMLImageElement | null
+) {
+  const size = 512;
+  if (canvas.width !== size || canvas.height !== size) {
+    canvas.width = size;
+    canvas.height = size;
+  }
+  const ctx = canvas.getContext('2d')!;
+  const cx = size / 2;
+  const cy = size / 2;
+  const r = size * 0.44;
+
+  ctx.clearRect(0, 0, size, size);
+  if (!image) return;
+
+  // Soft outer halo so badge pops cleanly on dark roasted coconut shell
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 9, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(249, 240, 222, 0.92)';
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.clip();
+
+  ctx.fillStyle = '#12331E';
+  ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+  // Crop cream square margins of logo_123_12682af9.png tightly to its green circular emblem
+  const minFit = Math.max(
+    (r * 2) / Math.max(image.naturalWidth, 1),
+    (r * 2) / Math.max(image.naturalHeight, 1)
+  );
+  const scale = 1.4;
+  const dw = image.naturalWidth * minFit * scale;
+  const dh = image.naturalHeight * minFit * scale;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(image, cx - dw / 2, cy - dh / 2, dw, dh);
+  ctx.restore();
+
+  // Crisp gold rim border matching brand aesthetic
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 9, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(214, 174, 96, 0.92)';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+}
+
+/** Renders the laser engraving text (+ optional Gáo Xanh brand logo right beside it) onto the curved front wall canvas */
 export function drawFrontEngravingCanvas(
   canvas: HTMLCanvasElement,
   text: string,
@@ -399,6 +452,9 @@ export function drawFrontEngravingCanvas(
     position: EngravingPosition;
     colorMode: EngravingColor;
     offsetY?: number;
+    brandLogoImage?: HTMLImageElement | null;
+    showBrandLogo?: boolean;
+    brandLogoSide?: 'right' | 'left';
   }
 ) {
   const w = 1024;
@@ -411,62 +467,126 @@ export function drawFrontEngravingCanvas(
   ctx.clearRect(0, 0, w, h);
 
   const trimmed = text.trim();
-  if (!trimmed) return;
-
-  // Map UI font size (16..44) onto crisp 1024×512 front wall UV patch
-  const px = Math.round(options.fontSize * 3.1);
-  ctx.font = `${options.fontWeight} ${px}px ${options.fontFamily}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
+  const hasBadge = !!options.showBrandLogo && !!options.brandLogoImage;
+  const badgeSide = options.brandLogoSide || 'right';
+  if (!trimmed && !hasBadge) return;
 
   // Vertical position on the front exterior wall patch + continuous drag offset
   let y = h * 0.44;
   if (options.position === 'rim-top') y = h * 0.24;
   if (options.position === 'rim-bottom') y = h * 0.66;
-  y = Math.max(h * 0.14, Math.min(h * 0.84, y + (options.offsetY ?? 0) * 1.6));
+  y = Math.max(h * 0.16, Math.min(h * 0.82, y + (options.offsetY ?? 0) * 1.6));
 
-  // Subtle decorative hairline flourish above/below on center placement
-  const maxTextW = w * 0.86;
-  const measured = Math.min(maxTextW, ctx.measureText(trimmed).width);
+  // Map UI font size (16..44) onto crisp 1024×512 front wall UV patch
+  const px = Math.round(options.fontSize * 2.95);
+  ctx.font = `${options.fontWeight} ${px}px ${options.fontFamily}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
 
-  if (options.colorMode === 'gold') {
-    // Deep recessed burn shadow beneath gold-leaf / cream laser engraving
-    ctx.fillStyle = 'rgba(18, 8, 2, 0.92)';
-    ctx.fillText(trimmed, w / 2, y + 5, maxTextW);
-    ctx.fillStyle = 'rgba(255, 240, 210, 0.35)';
-    ctx.fillText(trimmed, w / 2, y - 2, maxTextW);
+  const logoR = 54;
+  const gap = 30;
+  const maxTextW = hasBadge ? w * 0.66 : w * 0.88;
+  const rawTextW = trimmed ? Math.min(maxTextW, ctx.measureText(trimmed).width) : 0;
 
-    const goldGrad = ctx.createLinearGradient(0, y - px * 0.55, 0, y + px * 0.55);
-    goldGrad.addColorStop(0, '#FFF1CF');
-    goldGrad.addColorStop(0.5, '#F2D29B');
-    goldGrad.addColorStop(1, '#CFA362');
-    ctx.fillStyle = goldGrad;
-    ctx.fillText(trimmed, w / 2, y, maxTextW);
+  // Compute balanced horizontal centers so text + logo sit cleanly centered together
+  const totalGroupW =
+    trimmed && hasBadge
+      ? rawTextW + gap + logoR * 2
+      : trimmed
+        ? rawTextW
+        : logoR * 2;
+  const groupLeft = (w - totalGroupW) / 2;
 
-    // Minimal artisan accent rules
-    const lineW = Math.min(180, measured * 0.36);
-    const lineY = y + px * 0.7;
-    ctx.strokeStyle = 'rgba(242, 210, 155, 0.75)';
-    ctx.lineWidth = 3;
+  const textCenterX = hasBadge
+    ? badgeSide === 'right'
+      ? groupLeft + rawTextW / 2
+      : groupLeft + logoR * 2 + gap + rawTextW / 2
+    : w / 2;
+
+  const logoCenterX = trimmed
+    ? badgeSide === 'right'
+      ? groupLeft + rawTextW + gap + logoR
+      : groupLeft + logoR
+    : w / 2;
+
+  // 1. Draw engraved text
+  if (trimmed) {
+    if (options.colorMode === 'gold') {
+      ctx.fillStyle = 'rgba(18, 8, 2, 0.92)';
+      ctx.fillText(trimmed, textCenterX, y + 5, maxTextW);
+      ctx.fillStyle = 'rgba(255, 240, 210, 0.35)';
+      ctx.fillText(trimmed, textCenterX, y - 2, maxTextW);
+
+      const goldGrad = ctx.createLinearGradient(0, y - px * 0.55, 0, y + px * 0.55);
+      goldGrad.addColorStop(0, '#FFF1CF');
+      goldGrad.addColorStop(0.5, '#F2D29B');
+      goldGrad.addColorStop(1, '#CFA362');
+      ctx.fillStyle = goldGrad;
+      ctx.fillText(trimmed, textCenterX, y, maxTextW);
+
+      const lineW = Math.min(160, rawTextW * 0.36);
+      const lineY = y + px * 0.68;
+      ctx.strokeStyle = 'rgba(242, 210, 155, 0.75)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(textCenterX - lineW, lineY);
+      ctx.lineTo(textCenterX - 12, lineY);
+      ctx.moveTo(textCenterX + 12, lineY);
+      ctx.lineTo(textCenterX + lineW, lineY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#F2D29B';
+      ctx.beginPath();
+      ctx.arc(textCenterX, lineY, 4, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(235, 192, 142, 0.45)';
+      ctx.fillText(trimmed, textCenterX, y + 3, maxTextW);
+      ctx.fillStyle = '#180B04';
+      ctx.fillText(trimmed, textCenterX, y, maxTextW);
+      ctx.strokeStyle = 'rgba(20, 10, 4, 0.5)';
+      ctx.lineWidth = 2;
+      ctx.strokeText(trimmed, textCenterX, y, maxTextW);
+    }
+  }
+
+  // 2. Draw circular Gáo Xanh brand emblem right beside the text
+  if (hasBadge && options.brandLogoImage) {
+    const img = options.brandLogoImage;
+    ctx.save();
+    ctx.translate(logoCenterX, y);
+
+    // Cream halo ring for crisp legibility on dark roasted coconut shell
     ctx.beginPath();
-    ctx.moveTo(w / 2 - lineW, lineY);
-    ctx.lineTo(w / 2 - 14, lineY);
-    ctx.moveTo(w / 2 + 14, lineY);
-    ctx.lineTo(w / 2 + lineW, lineY);
-    ctx.stroke();
-
-    ctx.fillStyle = '#F2D29B';
-    ctx.beginPath();
-    ctx.arc(w / 2, lineY, 4, 0, Math.PI * 2);
+    ctx.arc(0, 0, logoR + 6, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(249, 240, 222, 0.94)';
     ctx.fill();
-  } else {
-    // Classic deep charred wood laser engraving with subtle rim catchlight
-    ctx.fillStyle = 'rgba(235, 192, 142, 0.45)';
-    ctx.fillText(trimmed, w / 2, y + 3, maxTextW);
-    ctx.fillStyle = '#180B04';
-    ctx.fillText(trimmed, w / 2, y, maxTextW);
-    ctx.strokeStyle = 'rgba(20, 10, 4, 0.5)';
-    ctx.lineWidth = 2;
-    ctx.strokeText(trimmed, w / 2, y, maxTextW);
+
+    ctx.beginPath();
+    ctx.arc(0, 0, logoR, 0, Math.PI * 2);
+    ctx.clip();
+
+    ctx.fillStyle = '#12331E';
+    ctx.fillRect(-logoR, -logoR, logoR * 2, logoR * 2);
+
+    const minFit = Math.max(
+      (logoR * 2) / Math.max(img.naturalWidth, 1),
+      (logoR * 2) / Math.max(img.naturalHeight, 1)
+    );
+    const dw = img.naturalWidth * minFit * 1.4;
+    const dh = img.naturalHeight * minFit * 1.4;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(logoCenterX, y);
+    ctx.beginPath();
+    ctx.arc(0, 0, logoR + 6, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(214, 174, 96, 0.92)';
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+    ctx.restore();
   }
 }

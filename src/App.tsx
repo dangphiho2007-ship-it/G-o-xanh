@@ -12,6 +12,7 @@ import { QrCodeModal } from './components/QrCodeModal';
 import { Reveal } from './components/Reveal';
 import { MusicPlayer } from './components/MusicPlayer';
 import { ProcessSection } from './components/ProcessSection';
+import { TeamSection } from './components/TeamSection';
 import { ContactSection } from './components/ContactSection';
 import { ASSETS } from './data/products';
 import type { BowlSizeId, Product } from './types';
@@ -163,7 +164,15 @@ function Storefront() {
                   key={src}
                   type="button"
                   onClick={() => setActiveSlide(idx)}
-                  aria-label={lang === 'vi' ? `Xem ảnh ${idx + 1}` : `View slide ${idx + 1}`}
+                  aria-label={
+                    lang === 'vi'
+                      ? `Xem ảnh ${idx + 1}`
+                      : lang === 'ru'
+                        ? `Слайд ${idx + 1}`
+                        : lang === 'zh'
+                          ? `查看图片 ${idx + 1}`
+                          : `View slide ${idx + 1}`
+                  }
                   aria-current={isActive ? 'true' : undefined}
                   className={`h-1.5 rounded-full transition-all duration-500 cursor-pointer ${
                     isActive
@@ -227,6 +236,9 @@ function Storefront() {
           </div>
         </section>
 
+        {/* Team & Faculty Mentor */}
+        <TeamSection />
+
         {/* Contact Section */}
         <ContactSection />
       </main>
@@ -263,13 +275,16 @@ function Storefront() {
               {t.footer.customizer}
             </a>
             <a href="#process" className="hover:text-[#F9F5F0] transition-colors">
-              {lang === 'vi' ? 'Quy trình' : 'Process'}
+              {t.footer.process}
             </a>
             <a href="#craft" className="hover:text-[#F9F5F0] transition-colors">
               {t.footer.craft}
             </a>
+            <a href="#team" className="hover:text-[#F9F5F0] transition-colors">
+              {t.footer.team}
+            </a>
             <a href="#contact" className="hover:text-[#F9F5F0] transition-colors">
-              {lang === 'vi' ? 'Liên hệ' : 'Contact'}
+              {t.footer.contact}
             </a>
           </div>
         </div>

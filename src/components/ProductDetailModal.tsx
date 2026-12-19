@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Leaf, Minus, Plus, Ruler, ShoppingBag, Sparkles, X } from 'lucide-react';
 import type { BowlSizeId, Product } from '../types';
+import { formatVnd } from '../data/products';
 import { useCart } from '../context/CartContext';
-import { PRODUCT_TRANSLATIONS_VI, useLanguage } from '../context/LanguageContext';
+import { getProductTranslation, useLanguage } from '../context/LanguageContext';
 
 interface ProductDetailModalProps {
   product: Product | null;
@@ -34,16 +35,16 @@ export function ProductDetailModal({
 
   if (!product) return null;
 
-  const loc = lang === 'vi' ? PRODUCT_TRANSLATIONS_VI[product.id] : null;
-  const name = loc?.name || product.name;
-  const shortTag = loc?.shortTag ?? product.shortTag;
-  const dimensions = loc?.dimensions || product.dimensions;
-  const weight = loc?.weight || product.weight;
-  const capacity = loc?.capacity || product.capacity;
-  const material = loc?.material || product.material;
-  const description = loc?.description || product.description;
-  const careInstructions = loc?.careInstructions || product.careInstructions;
-  const ecoImpact = loc?.ecoImpact || product.ecoImpact;
+  const loc = getProductTranslation(lang, product);
+  const name = loc.name;
+  const shortTag = loc.shortTag;
+  const dimensions = loc.dimensions;
+  const weight = loc.weight;
+  const capacity = loc.capacity;
+  const material = loc.material;
+  const description = loc.description;
+  const careInstructions = loc.careInstructions;
+  const ecoImpact = loc.ecoImpact;
 
   const handleAdd = () => {
     addStandardProduct(product, quantity);
@@ -100,7 +101,7 @@ export function ProductDetailModal({
             {name}
           </h3>
           <p className="mt-2 text-2xl font-semibold text-[#4A3222] dark:text-[#E6D7C3] tabular-nums">
-            ${product.price}.00
+            {formatVnd(product.price)}
           </p>
 
           <p className="mt-4 text-sm text-[#6E5544] dark:text-[#D1BFA9] leading-relaxed">
@@ -188,14 +189,14 @@ export function ProductDetailModal({
                 onClick={handleBuyNow}
                 className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#4A3222] dark:bg-[#6E4B33] hover:bg-[#5C735B] dark:hover:bg-[#5C735B] text-[#F9F5F0] font-semibold text-sm py-3 px-4 transition-colors cursor-pointer whitespace-nowrap"
               >
-                {t.pdp.buyNow} · ${(product.price * quantity).toFixed(2)}
+                {t.pdp.buyNow} · {formatVnd(product.price * quantity)}
               </button>
 
               <button
                 type="button"
                 onClick={handleAdd}
-                aria-label={t.pdp.addToCart((product.price * quantity).toFixed(2))}
-                title={t.pdp.addToCart((product.price * quantity).toFixed(2))}
+                aria-label={t.pdp.addToCart(formatVnd(product.price * quantity))}
+                title={t.pdp.addToCart(formatVnd(product.price * quantity))}
                 className="p-3 rounded-xl border border-[#D9C9B4] dark:border-[#4A3A2E] bg-[#FFFFFF] dark:bg-[#18120E] hover:bg-[#E6D7C3]/60 dark:hover:bg-[#33271F] text-[#4A3222] dark:text-[#EFE4D6] transition-colors cursor-pointer"
               >
                 <ShoppingBag className="w-4 h-4" />

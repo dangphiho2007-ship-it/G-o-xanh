@@ -10,8 +10,16 @@ import {
   X,
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
-import { PRODUCT_TRANSLATIONS_VI, useLanguage } from '../context/LanguageContext';
-import { FREE_SHIPPING_THRESHOLD } from '../data/products';
+import {
+  getProductTranslation,
+  useLanguage,
+} from '../context/LanguageContext';
+import {
+  formatVnd,
+  FREE_SHIPPING_THRESHOLD,
+  PRODUCTS,
+  STANDARD_SHIPPING_FEE,
+} from '../data/products';
 
 interface PromoRule {
   code: string;
@@ -22,7 +30,7 @@ interface PromoRule {
 
 const PROMO_CODES: Record<string, PromoRule> = {
   GAOXANH10: { code: 'GAOXANH10', type: 'percent', value: 10 },
-  XANH5: { code: 'XANH5', type: 'fixed', value: 5, minSpend: 20 },
+  XANH10K: { code: 'XANH10K', type: 'fixed', value: 10000, minSpend: 50000 },
   FREESHIP: { code: 'FREESHIP', type: 'freeship', value: 0 },
 };
 
@@ -93,7 +101,7 @@ export function CartDrawer() {
     if (appliedPromo.minSpend && subtotal < appliedPromo.minSpend) {
       discountAmount = 0;
     } else if (appliedPromo.type === 'percent') {
-      discountAmount = +(subtotal * (appliedPromo.value / 100)).toFixed(2);
+      discountAmount = Math.round(subtotal * (appliedPromo.value / 100));
     } else if (appliedPromo.type === 'fixed') {
       discountAmount = Math.min(subtotal, appliedPromo.value);
     } else if (appliedPromo.type === 'freeship') {
@@ -103,10 +111,12 @@ export function CartDrawer() {
 
   const discountedSubtotal = Math.max(0, subtotal - discountAmount);
   const shippingCost =
-    subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 || promoFreeShip ? 0 : 7;
+    subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 || promoFreeShip
+      ? 0
+      : STANDARD_SHIPPING_FEE;
   const remainingForFree = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
   const progressPct = Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100);
-  const orderTotal = +(discountedSubtotal + shippingCost).toFixed(2);
+  const orderTotal = Math.round(discountedSubtotal + shippingCost);
 
   const handleApplyPromo = () => {
     const code = promoInput.trim().toUpperCase();
@@ -120,7 +130,7 @@ export function CartDrawer() {
     }
     if (rule.minSpend && subtotal < rule.minSpend) {
       setAppliedPromo(null);
-      setPromoError(t.cart.promoMinSpend(String(rule.minSpend)));
+      setPromoError(t.cart.promoMinSpend(formatVnd(rule.minSpend)));
       return;
     }
     setAppliedPromo(rule);
@@ -137,7 +147,7 @@ export function CartDrawer() {
     ? appliedPromo.type === 'percent'
       ? t.cart.promoAppliedPct(appliedPromo.code, appliedPromo.value)
       : appliedPromo.type === 'fixed'
-        ? t.cart.promoAppliedAmount(appliedPromo.code, String(appliedPromo.value))
+        ? t.cart.promoAppliedAmount(appliedPromo.code, formatVnd(appliedPromo.value))
         : t.cart.promoAppliedShip(appliedPromo.code)
     : null;
 
@@ -205,7 +215,7 @@ export function CartDrawer() {
                   {t.cart.freeShippingUnlocked}
                 </span>
               ) : (
-                <span>{t.cart.freeShippingRemaining(remainingForFree.toFixed(2))}</span>
+                <span>{t.cart.freeShippingRemaining(formatVnd(remainingForFree))}</span>
               )}
             </div>
             <div className="h-1.5 w-full rounded-full bg-[#E6D7C3] dark:bg-[#3A2D23] overflow-hidden">
@@ -271,7 +281,7 @@ export function CartDrawer() {
                 )}
                 <div className="flex justify-between gap-2 pt-2 mt-1 border-t border-[#D9C9B4] dark:border-[#3E3026] text-sm font-semibold text-[#2E1E14] dark:text-[#F9F5F0]">
                   <span>{t.cart.total}:</span>
-                  <span className="tabular-nums">${receipt.total.toFixed(2)}</span>
+                  <span className="tabular-nums">{formatVnd(receipt.total)}</span>
                 </div>
               </div>
 
@@ -467,11 +477,12 @@ export function CartDrawer() {
           ) : (
             <ul className="divide-y divide-[#E6D7C3] dark:divide-[#3A2D23]">
               {items.map((item) => {
+                const stdProduct = PRODUCTS.find((p) => p.id === item.productId);
                 const displayName =
                   item.isCustom && item.customMeta
                     ? t.cart.customName(t.customizer.sizeLabels[item.customMeta.sizeId])
-                    : lang === 'vi'
-                      ? PRODUCT_TRANSLATIONS_VI[item.productId]?.name || item.name
+                    : stdProduct
+                      ? getProductTranslation(lang, stdProduct).name
                       : item.name;
                 const displayCategory = item.isCustom
                   ? t.cart.customCategoryLabel
@@ -563,7 +574,7 @@ export function CartDrawer() {
                         </div>
 
                         <span className="text-sm font-semibold text-[#2E1E14] dark:text-[#F9F5F0] tabular-nums">
-                          ${(item.unitPrice * item.quantity).toFixed(2)}
+                          {formatVnd(item.unitPrice * item.quantity)}
                         </span>
                       </div>
                     </div>
@@ -580,25 +591,25 @@ export function CartDrawer() {
             <div className="space-y-1.5 text-xs">
               <div className="flex justify-between text-[#6E5544] dark:text-[#D1BFA9]">
                 <span>{t.cart.subtotal}</span>
-                <span className="tabular-nums font-medium">${subtotal.toFixed(2)}</span>
+                <span className="tabular-nums font-medium">{formatVnd(subtotal)}</span>
               </div>
               {discountAmount > 0 && (
                 <div className="flex justify-between text-[#5C735B] dark:text-[#9FC29D] font-semibold">
                   <span>
                     {t.cart.discount} ({appliedPromo?.code})
                   </span>
-                  <span className="tabular-nums">-${discountAmount.toFixed(2)}</span>
+                  <span className="tabular-nums">-{formatVnd(discountAmount)}</span>
                 </div>
               )}
               <div className="flex justify-between text-[#6E5544] dark:text-[#D1BFA9]">
                 <span>{t.cart.ecoShipping}</span>
                 <span className="tabular-nums font-medium">
-                  {shippingCost === 0 ? t.cart.free : `$${shippingCost.toFixed(2)}`}
+                  {shippingCost === 0 ? t.cart.free : formatVnd(shippingCost)}
                 </span>
               </div>
               <div className="flex justify-between text-base font-semibold text-[#2E1E14] dark:text-[#F9F5F0] pt-2 border-t border-[#D9C9B4] dark:border-[#4A3A2E]">
                 <span>{t.cart.total}</span>
-                <span className="tabular-nums">${orderTotal.toFixed(2)}</span>
+                <span className="tabular-nums">{formatVnd(orderTotal)}</span>
               </div>
             </div>
 
@@ -624,7 +635,7 @@ export function CartDrawer() {
                   form="checkout-form"
                   className="flex-1 rounded-xl bg-[#5C735B] hover:bg-[#475B46] text-[#F9F5F0] font-semibold text-sm py-3.5 transition-colors cursor-pointer"
                 >
-                  {t.cart.confirmOrder(orderTotal.toFixed(2))}
+                  {t.cart.confirmOrder(formatVnd(orderTotal))}
                 </button>
               </div>
             )}

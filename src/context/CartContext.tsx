@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { CartItem, CustomBowlMeta, Product } from '../types';
-import { PRODUCT_TRANSLATIONS_VI, useLanguage } from './LanguageContext';
+import { getProductTranslation, useLanguage } from './LanguageContext';
 
-const STORAGE_KEY = 'coconut_craft_studio_cart_v1';
+const STORAGE_KEY = 'coconut_craft_studio_cart_v2';
 
 export type DrawerStep = 'bag' | 'checkout' | 'confirmed';
 
@@ -109,8 +109,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const addStandardProduct = (product: Product, quantity = 1) => {
     upsertStandardItem(product, quantity);
-    const displayName =
-      lang === 'vi' ? PRODUCT_TRANSLATIONS_VI[product.id]?.name || product.name : product.name;
+    const displayName = getProductTranslation(lang, product).name;
     showToast(t.toast.addedStandard(displayName));
   };
 

@@ -2,7 +2,6 @@ import type {
   EngravingColor,
   EngravingPosition,
   ImageBlendMode,
-  LogoPlacement,
 } from '../../types';
 
 export interface Front2DOptions {
@@ -15,7 +14,9 @@ export interface Front2DOptions {
   caliperLabel: string;
   userImage: HTMLImageElement | null;
   hasCustomImage: boolean;
-  logoPlacement: LogoPlacement;
+  brandLogoImage: HTMLImageElement | null;
+  showBrandLogo: boolean;
+  brandLogoSide: 'right' | 'left';
   imgOffset: { x: number; y: number };
   imgScale: number;
   imgRotation: number;
@@ -28,11 +29,14 @@ export interface Front2DOptions {
   engravingPosition: EngravingPosition;
   engravingColor: EngravingColor;
   engravingOffsetY?: number;
-  sideHintLabel: string;
-  insideHintLabel: string;
+  hintLabel: string;
 }
 
-/** Draws a refined 2D front elevation of the coconut bowl with front laser engraving & side logo */
+/**
+ * Draws a crisp 2D front elevation of the coconut bowl:
+ * - Front exterior wall: laser-engraved text + Gáo Xanh brand logo right beside it
+ * - Rim opening peek: preview of customer's printed artwork inside the bowl cavity
+ */
 export function drawFront2DBowl(ctx: CanvasRenderingContext2D, opts: Front2DOptions) {
   const S = opts.logicalSize;
   const cx = S / 2;
@@ -58,7 +62,7 @@ export function drawFront2DBowl(ctx: CanvasRenderingContext2D, opts: Front2DOpti
   const bowlH = 198 * scale;
   const baseHalfW = 86 * scale;
   const baseY = rimY + bowlH;
-  const rimRy = 34 * scale;
+  const rimRy = 36 * scale;
 
   // 2. Ground shadow beneath foot ring
   ctx.save();
@@ -119,7 +123,7 @@ export function drawFront2DBowl(ctx: CanvasRenderingContext2D, opts: Front2DOpti
   ctx.fillStyle = shellGrad;
   ctx.fill();
 
-  // Subtle natural coconut striations clipped to exterior wall
+  // Natural coconut shell striations
   ctx.clip();
   for (let i = 0; i < 95; i++) {
     const yy = rimY + ((i * 19.3) % bowlH);
@@ -147,21 +151,29 @@ export function drawFront2DBowl(ctx: CanvasRenderingContext2D, opts: Front2DOpti
   ctx.fillStyle = bodyGlow;
   ctx.fillRect(cx - rimHalfW, rimY, rimHalfW * 2, bowlH);
 
-  // 5. Front laser engraving directly on outer front face
-  const trimmed = opts.engravingText.trim();
-  if (trimmed) {
-    let textY = rimY + bowlH * 0.46;
-    if (opts.engravingPosition === 'rim-top') textY = rimY + bowlH * 0.28;
-    if (opts.engravingPosition === 'rim-bottom') textY = rimY + bowlH * 0.66;
-    textY = Math.max(
-      rimY + rimRy + 14 * scale,
-      Math.min(baseY - 18 * scale, textY + (opts.engravingOffsetY ?? 0) * 0.85 * scale)
-    );
+  // Shared vertical anchor for front engraving + brand logo right beside it
+  let baseTextY = rimY + bowlH * 0.48;
+  if (opts.engravingPosition === 'rim-top') baseTextY = rimY + bowlH * 0.3;
+  if (opts.engravingPosition === 'rim-bottom') baseTextY = rimY + bowlH * 0.66;
+  const textY = Math.max(
+    rimY + rimRy + 16 * scale,
+    Math.min(baseY - 22 * scale, baseTextY + (opts.engravingOffsetY ?? 0) * 0.85 * scale)
+  );
 
-    const shiftX = opts.hasCustomImage && opts.logoPlacement === 'side' ? -24 * scale : 0;
-    const textCenterX = cx + shiftX;
-    const maxW = opts.hasCustomImage && opts.logoPlacement === 'side' ? rimHalfW * 1.15 : rimHalfW * 1.5;
-    const fontPx = Math.round(opts.engravingFontSize * scale * 1.08);
+  // 5. Front laser engraving text
+  const trimmed = opts.engravingText.trim();
+  const hasBadge = opts.showBrandLogo && !!opts.brandLogoImage;
+  const logoR = 29 * scale;
+  const textShiftX = hasBadge
+    ? opts.brandLogoSide === 'right'
+      ? -34 * scale
+      : 34 * scale
+    : 0;
+  const textCenterX = cx + textShiftX;
+  const maxW = hasBadge ? rimHalfW * 1.12 : rimHalfW * 1.5;
+
+  if (trimmed) {
+    const fontPx = Math.round(opts.engravingFontSize * scale * 1.0);
     ctx.font = `${opts.engravingFontWeight} ${fontPx}px ${opts.engravingFontFamily}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -176,7 +188,7 @@ export function drawFront2DBowl(ctx: CanvasRenderingContext2D, opts: Front2DOpti
       ctx.fillStyle = g;
       ctx.fillText(trimmed, textCenterX, textY, maxW);
 
-      const lineW = Math.min(62 * scale, ctx.measureText(trimmed).width * 0.36);
+      const lineW = Math.min(54 * scale, ctx.measureText(trimmed).width * 0.36);
       const lineY = textY + fontPx * 0.66;
       ctx.strokeStyle = 'rgba(242, 210, 155, 0.72)';
       ctx.lineWidth = 1.4;
@@ -198,59 +210,60 @@ export function drawFront2DBowl(ctx: CanvasRenderingContext2D, opts: Front2DOpti
     }
   }
 
-  // 6. Optional circular SIDE logo badge on the right curve of the front elevation
-  if (opts.hasCustomImage && opts.userImage && opts.logoPlacement === 'side') {
-    const logoR = 44 * scale;
-    const lx = cx + rimHalfW * 0.66;
-    const ly = rimY + bowlH * 0.44;
-    ctx.save();
-    // Slight horizontal perspective squash because it wraps the side curve
-    ctx.translate(lx, ly);
-    ctx.scale(0.84, 1);
+  // 6. Fixed Gáo Xanh brand logo sitting RIGHT BESIDE the engraved text on the front wall
+  if (hasBadge && opts.brandLogoImage) {
+    const measuredW = trimmed
+      ? Math.min(
+          maxW,
+          ctx.measureText(trimmed).width
+        )
+      : 0;
+    const desiredOffset = trimmed
+      ? Math.min(rimHalfW * 0.62, measuredW / 2 + logoR + 14 * scale)
+      : 0;
+    const lx =
+      opts.brandLogoSide === 'right'
+        ? textCenterX + desiredOffset
+        : textCenterX - desiredOffset;
 
+    ctx.save();
+    ctx.translate(lx, textY);
+
+    // Cream halo ring for crisp legibility on dark coconut shell
     ctx.beginPath();
     ctx.arc(0, 0, logoR + 3, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(244, 224, 186, 0.28)';
+    ctx.fillStyle = 'rgba(249, 240, 222, 0.94)';
     ctx.fill();
 
     ctx.beginPath();
     ctx.arc(0, 0, logoR, 0, Math.PI * 2);
     ctx.clip();
 
-    if (opts.blendMode === 'source-over') {
-      ctx.fillStyle = '#F9F5F0';
-      ctx.fillRect(-logoR, -logoR, logoR * 2, logoR * 2);
-    }
+    ctx.fillStyle = '#12331E';
+    ctx.fillRect(-logoR, -logoR, logoR * 2, logoR * 2);
 
     const minFit = Math.max(
-      (logoR * 2) / Math.max(opts.userImage.naturalWidth, 1),
-      (logoR * 2) / Math.max(opts.userImage.naturalHeight, 1)
+      (logoR * 2) / Math.max(opts.brandLogoImage.naturalWidth, 1),
+      (logoR * 2) / Math.max(opts.brandLogoImage.naturalHeight, 1)
     );
-    const dw = opts.userImage.naturalWidth * minFit * opts.imgScale;
-    const dh = opts.userImage.naturalHeight * minFit * opts.imgScale;
-    const ox = (opts.imgOffset.x / 208) * logoR;
-    const oy = (opts.imgOffset.y / 208) * logoR;
-
-    ctx.translate(ox, oy);
-    ctx.rotate((opts.imgRotation * Math.PI) / 180);
-    ctx.globalAlpha = opts.imgOpacity;
-    ctx.drawImage(opts.userImage, -dw / 2, -dh / 2, dw, dh);
+    const dw = opts.brandLogoImage.naturalWidth * minFit * 1.4;
+    const dh = opts.brandLogoImage.naturalHeight * minFit * 1.4;
+    ctx.drawImage(opts.brandLogoImage, -dw / 2, -dh / 2, dw, dh);
     ctx.restore();
 
     ctx.save();
-    ctx.translate(lx, ly);
-    ctx.scale(0.84, 1);
+    ctx.translate(lx, textY);
     ctx.beginPath();
-    ctx.arc(0, 0, logoR, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(232, 200, 134, 0.92)';
-    ctx.lineWidth = 2.5;
+    ctx.arc(0, 0, logoR + 3, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(214, 174, 96, 0.92)';
+    ctx.lineWidth = 1.6;
     ctx.stroke();
     ctx.restore();
   }
 
   ctx.restore(); // end outer bowl clip
 
-  // 7. Rim opening ellipse showing slight glimpse of interior wood (or glossy inlay)
+  // 7. Rim opening ellipse with subtle peek of customer's printed image inside the bowl cavity
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(cx, rimY, rimHalfW, rimRy, 0, 0, Math.PI * 2);
@@ -268,41 +281,42 @@ export function drawFront2DBowl(ctx: CanvasRenderingContext2D, opts: Front2DOpti
   ctx.fillStyle = cavGrad;
   ctx.fill();
 
-  // If logo is inside bowl, peek a subtle slice inside the rim ellipse
-  if (opts.hasCustomImage && opts.userImage && opts.logoPlacement === 'inside') {
+  if (opts.hasCustomImage && opts.userImage) {
     ctx.save();
     ctx.beginPath();
     ctx.ellipse(cx, rimY + 1, innerRimRx, innerRimRy, 0, 0, Math.PI * 2);
     ctx.clip();
-    const peekW = innerRimRx * 1.45 * opts.imgScale;
+    const peekW = innerRimRx * 1.35 * opts.imgScale;
     const peekH = innerRimRy * 2.2 * opts.imgScale;
-    ctx.globalAlpha = 0.85 * opts.imgOpacity;
-    ctx.drawImage(opts.userImage, cx - peekW / 2, rimY - peekH * 0.42, peekW, peekH);
+    ctx.globalAlpha = 0.9 * opts.imgOpacity;
+    ctx.drawImage(
+      opts.userImage,
+      cx - peekW / 2 + (opts.imgOffset.x / 208) * innerRimRx * 0.4,
+      rimY - peekH * 0.42 + (opts.imgOffset.y / 208) * innerRimRy * 0.6,
+      peekW,
+      peekH
+    );
     ctx.restore();
   }
   ctx.restore();
 
-  // 8. Clean status caption pill above rim indicating logo location
-  if (opts.hasCustomImage) {
-    const caption =
-      opts.logoPlacement === 'side' ? opts.sideHintLabel : opts.insideHintLabel;
-    ctx.save();
-    ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
-    const tw = ctx.measureText(caption).width;
-    const py = rimY - rimRy - 26;
-    ctx.fillStyle = opts.isDark ? 'rgba(46, 33, 24, 0.92)' : 'rgba(249, 245, 240, 0.94)';
-    ctx.strokeStyle = opts.isDark ? 'rgba(230, 215, 195, 0.25)' : 'rgba(74, 50, 34, 0.2)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(cx - tw / 2 - 12, py - 12, tw + 24, 24, 12);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = opts.isDark ? '#E6D7C3' : '#4A3222';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(caption, cx, py);
-    ctx.restore();
-  }
+  // 8. Clean caption pill above rim
+  ctx.save();
+  ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
+  const tw = ctx.measureText(opts.hintLabel).width;
+  const py = rimY - rimRy - 26;
+  ctx.fillStyle = opts.isDark ? 'rgba(46, 33, 24, 0.92)' : 'rgba(249, 245, 240, 0.94)';
+  ctx.strokeStyle = opts.isDark ? 'rgba(230, 215, 195, 0.25)' : 'rgba(74, 50, 34, 0.2)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(cx - tw / 2 - 12, py - 12, tw + 24, 24, 12);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = opts.isDark ? '#E6D7C3' : '#4A3222';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(opts.hintLabel, cx, py);
+  ctx.restore();
 
   // 9. Caliper dimension bar beneath foot ring
   if (opts.showGuide) {
@@ -321,9 +335,9 @@ export function drawFront2DBowl(ctx: CanvasRenderingContext2D, opts: Front2DOpti
 
     const label = opts.caliperLabel;
     ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
-    const tw = ctx.measureText(label).width;
+    const lw = ctx.measureText(label).width;
     ctx.fillStyle = opts.isDark ? '#1D1611' : '#F2EBE1';
-    ctx.fillRect(cx - tw / 2 - 10, barY - 9, tw + 20, 18);
+    ctx.fillRect(cx - lw / 2 - 10, barY - 9, lw + 20, 18);
     ctx.fillStyle = opts.isDark ? '#E6D7C3' : '#4A3222';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

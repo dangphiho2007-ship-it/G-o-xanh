@@ -3,7 +3,7 @@ import { Loader2, Volume2, VolumeX } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
 const AUDIO_SRC =
-  '/assets/aistudio/_VIETSUB__Sienna_Spiro_-_The_End_Of_The_World__From_Avengers__l_Lyrics_Video_cacfbebf.mp3';
+  '/assets/aistudio/DONALD_GOLD_-___I_T__TH__x_ANDREE_RIGHT_HAND_-_OFFICIAL_MUSIC_VIDEO_17e15fcf.mp3';
 
 // Cache the raw MP3 bytes across mounts so StrictMode or remounts never re-download
 let cachedAudioDataPromise: Promise<ArrayBuffer> | null = null;
@@ -208,26 +208,50 @@ export function MusicPlayer() {
   const label = loadError
     ? lang === 'vi'
       ? 'Thử tải lại'
-      : 'Retry'
+      : lang === 'ru'
+        ? 'Повторить'
+        : lang === 'zh'
+          ? '重试'
+          : 'Retry'
     : isLoading
       ? lang === 'vi'
         ? 'Đang tải...'
-        : 'Loading...'
+        : lang === 'ru'
+          ? 'Загрузка...'
+          : lang === 'zh'
+            ? '加载中...'
+            : 'Loading...'
       : isPlaying
         ? lang === 'vi'
           ? 'Tắt nhạc'
-          : 'Mute'
+          : lang === 'ru'
+            ? 'Пауза'
+            : lang === 'zh'
+              ? '静音'
+              : 'Mute'
         : lang === 'vi'
           ? 'Bật nhạc'
-          : 'Play music';
+          : lang === 'ru'
+            ? 'Музыка'
+            : lang === 'zh'
+              ? '播放音乐'
+              : 'Play music';
 
   const ariaLabel = isPlaying
     ? lang === 'vi'
       ? 'Tắt nhạc nền'
-      : 'Mute background music'
+      : lang === 'ru'
+        ? 'Выключить фоновую музыку'
+        : lang === 'zh'
+          ? '关闭背景音乐'
+          : 'Mute background music'
     : lang === 'vi'
       ? 'Bật nhạc nền'
-      : 'Play background music';
+      : lang === 'ru'
+        ? 'Включить фоновую музыку'
+        : lang === 'zh'
+          ? '播放背景音乐'
+          : 'Play background music';
 
   return (
     <div className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-[#2E1E14]/95 text-[#F9F5F0] border border-[#E6D7C3]/30 shadow-xl shadow-[#2E1E14]/30 backdrop-blur-md p-1.5 pr-3 transition-all">

@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Leaf, ShoppingBag, SlidersHorizontal } from 'lucide-react';
-import { PRODUCT_CATEGORIES, PRODUCTS } from '../data/products';
+import { formatVnd, PRODUCT_CATEGORIES, PRODUCTS } from '../data/products';
 import type { Product, ProductCategory } from '../types';
 import { useCart } from '../context/CartContext';
-import { PRODUCT_TRANSLATIONS_VI, useLanguage } from '../context/LanguageContext';
+import { getProductTranslation, useLanguage } from '../context/LanguageContext';
 import { Reveal } from './Reveal';
 
 interface ProductGridProps {
@@ -63,11 +63,11 @@ export function ProductGrid({ onSelectProduct }: ProductGridProps) {
         {/* Uniform 3-Column Product Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
           {filteredProducts.map((product, idx) => {
-            const loc = lang === 'vi' ? PRODUCT_TRANSLATIONS_VI[product.id] : null;
-            const name = loc?.name || product.name;
-            const shortTag = loc?.shortTag ?? product.shortTag;
-            const dimensions = loc?.dimensions || product.dimensions;
-            const ecoImpact = loc?.ecoImpact || product.ecoImpact;
+            const loc = getProductTranslation(lang, product);
+            const name = loc.name;
+            const shortTag = loc.shortTag;
+            const dimensions = loc.dimensions;
+            const ecoImpact = loc.ecoImpact;
 
             return (
               <Reveal key={product.id} delayMs={(idx % 3) * 80} className="h-full">
@@ -120,7 +120,7 @@ export function ProductGrid({ onSelectProduct }: ProductGridProps) {
                     {/* Aligned Price & CTA Footer */}
                     <div className="mt-auto pt-5 flex items-center justify-between gap-3 border-t border-[#F2EBE1] dark:border-[#3A2D23]">
                       <span className="text-[17px] font-semibold text-[#2E1E14] dark:text-[#F9F5F0] tabular-nums">
-                        ${product.price}.00
+                        {formatVnd(product.price)}
                       </span>
 
                       <div className="flex items-center gap-1.5">

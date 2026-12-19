@@ -24,7 +24,7 @@ export const BOWL_SIZE_OPTIONS: BowlSizeOption[] = [
     diameterCm: 12,
     radiusCm: 6,
     capacityMl: 450,
-    basePrice: 24,
+    basePrice: 100000,
     visualScale: 0.78,
   },
   {
@@ -33,7 +33,7 @@ export const BOWL_SIZE_OPTIONS: BowlSizeOption[] = [
     diameterCm: 14,
     radiusCm: 7,
     capacityMl: 650,
-    basePrice: 30,
+    basePrice: 100000,
     visualScale: 0.89,
   },
   {
@@ -42,14 +42,21 @@ export const BOWL_SIZE_OPTIONS: BowlSizeOption[] = [
     diameterCm: 16,
     radiusCm: 8,
     capacityMl: 900,
-    basePrice: 38,
+    basePrice: 100000,
     visualScale: 1.0,
   },
 ];
 
-export const IMAGE_INLAY_FEE = 10;
-export const ENGRAVING_FEE = 6;
-export const FREE_SHIPPING_THRESHOLD = 65;
+// Flat all-inclusive custom bowl pricing: 100.000₫ (includes interior art & front engraving + brand logo)
+export const IMAGE_INLAY_FEE = 0;
+export const ENGRAVING_FEE = 0;
+export const FREE_SHIPPING_THRESHOLD = 150000;
+export const STANDARD_SHIPPING_FEE = 20000;
+
+export function formatVnd(amount: number): string {
+  const rounded = Math.round(amount);
+  return `${rounded.toLocaleString('vi-VN')}₫`;
+}
 
 export const ENGRAVING_FONTS: Array<{
   id: EngravingFontId;
@@ -95,7 +102,7 @@ export const PRODUCTS: Product[] = [
     id: 'classic-smooth-bowl',
     name: 'Classic Hand-Polished Coconut Bowl',
     category: 'Classic Bowls',
-    price: 22,
+    price: 45000,
     image: ASSETS.classicBowl,
     imageAlt: 'Classic handcrafted smooth brown coconut shell bowl on cream linen',
     shortTag: 'Bestseller',
@@ -119,7 +126,7 @@ export const PRODUCTS: Product[] = [
     id: 'classic-natural-duo',
     name: 'Sunrise Artisan Bowl Pair',
     category: 'Classic Bowls',
-    price: 40,
+    price: 50000,
     image: ASSETS.overheadBowl,
     imageAlt: 'Overhead view of empty natural coconut shell bowl showing rich wood grain',
     shortTag: 'Set of 2',
@@ -142,7 +149,7 @@ export const PRODUCTS: Product[] = [
     id: 'jumbo-soup-bowl',
     name: 'Deep Jumbo Coconut Soup Bowl',
     category: 'Large Soup Bowls',
-    price: 34,
+    price: 48000,
     image: ASSETS.largeSoupBowl,
     imageAlt: 'Deep jumbo handcrafted coconut soup bowl with carved dark palm wood ladle',
     shortTag: 'Deep Cut',
@@ -165,7 +172,7 @@ export const PRODUCTS: Product[] = [
     id: 'ramen-shell-vessel',
     name: 'Hearth Broth Shell & Ladle Set',
     category: 'Large Soup Bowls',
-    price: 46,
+    price: 50000,
     image: ASSETS.heroBowls,
     imageAlt: 'Handcrafted coconut bowls with carved wood spoon on travertine and sand linen',
     shortTag: 'Chef Favorite',
@@ -188,7 +195,7 @@ export const PRODUCTS: Product[] = [
     id: 'macrame-hanging-planter',
     name: 'Jute Hanging Coconut Planter',
     category: 'Planters',
-    price: 28,
+    price: 45000,
     image: ASSETS.hangingPlanter,
     imageAlt: 'Coconut shell hanging planter suspended with braided jute rope holding trailing green plant',
     shortTag: 'Eco Decor',
@@ -209,7 +216,7 @@ export const PRODUCTS: Product[] = [
     id: 'tabletop-pot-holder',
     name: 'Nested Shell Pot Holder',
     category: 'Planters',
-    price: 24,
+    price: 42000,
     image: ASSETS.classicBowl,
     imageAlt: 'Handcrafted rustic brown coconut shell plant pot holder on neutral sand backdrop',
     dimensions: '12 cm dia × 7.5 cm high',
@@ -228,7 +235,7 @@ export const PRODUCTS: Product[] = [
     id: 'palm-cutlery-duo',
     name: 'Carved Coconut Wood Spoon & Fork',
     category: 'Accessories',
-    price: 16,
+    price: 40000,
     image: ASSETS.accessories,
     imageAlt: 'Artisanal coconut wood spoon, fork, coasters, and rattan bowl stand on cream linen',
     shortTag: 'Zero Waste',
@@ -247,7 +254,7 @@ export const PRODUCTS: Product[] = [
     id: 'shell-coaster-stand-kit',
     name: 'Shell Coasters & Woven Bowl Stand',
     category: 'Accessories',
-    price: 26,
+    price: 44000,
     image: ASSETS.accessories,
     imageAlt: 'Two round coconut shell coasters paired with a woven rattan bowl stand',
     dimensions: '9.5 cm coasters (×2) · 13 cm stand',
