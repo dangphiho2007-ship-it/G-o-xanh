@@ -3,26 +3,21 @@ import QRCode from 'qrcode';
 import { Check, Copy, Download, Link2, X } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
-export const GAO_XANH_FALLBACK_URL =
-  'https://ais-pre-lt7ecbqgwn5swc3fxkqsjc-1025428724943.asia-northeast1.run.app';
+export const GAO_XANH_PUBLIC_URL =
+  'https://agent-6b26ae9df8f4fe9288--web-application-144616.netlify.app/qr-gao-xanh.svg';
 
-const QR_URL_STORAGE_KEY = 'gao_xanh_custom_qr_url_v1';
+const ATTACHED_QR_IMAGE = '/assets/aistudio/image_f753b788.png';
+const QR_URL_STORAGE_KEY = 'gao_xanh_custom_qr_url_v3';
 
 export function getDefaultQrUrl(): string {
-  if (typeof window === 'undefined') return GAO_XANH_FALLBACK_URL;
+  if (typeof window === 'undefined') return GAO_XANH_PUBLIC_URL;
   try {
     const saved = window.localStorage.getItem(QR_URL_STORAGE_KEY);
     if (saved && saved.trim()) return saved.trim();
   } catch {
     // ignore storage errors
   }
-  const host = window.location.hostname;
-  const isAiStudioPreview =
-    host.includes('ais-dev-') || host.includes('ais-pre-') || host === 'localhost' || host === '127.0.0.1';
-  if (!isAiStudioPreview) {
-    return window.location.origin;
-  }
-  return GAO_XANH_FALLBACK_URL;
+  return GAO_XANH_PUBLIC_URL;
 }
 
 interface QrCodeModalProps {
@@ -40,7 +35,8 @@ export function QrCodeModal({ isOpen, onClose, url }: QrCodeModalProps) {
   const [customUrl, setCustomUrl] = useState<string>(() => url || getDefaultQrUrl());
   const [copied, setCopied] = useState(false);
 
-  const activeUrl = (customUrl || url || GAO_XANH_FALLBACK_URL).trim();
+  const activeUrl = (customUrl || url || GAO_XANH_PUBLIC_URL).trim();
+  const useProvidedImage = activeUrl === GAO_XANH_PUBLIC_URL;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -64,6 +60,14 @@ export function QrCodeModal({ isOpen, onClose, url }: QrCodeModalProps) {
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
+
+    const loadImage = (src: string) =>
+      new Promise<HTMLImageElement>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
 
     const drawPoster = async () => {
       const canvas = posterCanvasRef.current;
@@ -95,19 +99,6 @@ export function QrCodeModal({ isOpen, onClose, url }: QrCodeModalProps) {
       ctx.lineWidth = 4;
       ctx.strokeRect(24, 24, POSTER_W - 48, POSTER_H - 48);
 
-      // Generate maximum-contrast pure black/white QR for effortless phone scanning
-      const qrCanvas = document.createElement('canvas');
-      await QRCode.toCanvas(qrCanvas, activeUrl, {
-        width: 440,
-        margin: 3,
-        errorCorrectionLevel: 'M',
-        color: {
-          dark: '#000000',
-          light: '#FFFFFF',
-        },
-      });
-      if (cancelled) return;
-
       const qrSize = 440;
       const qrX = (POSTER_W - qrSize) / 2;
       const qrY = 86;
@@ -120,7 +111,32 @@ export function QrCodeModal({ isOpen, onClose, url }: QrCodeModalProps) {
       ctx.fill();
       ctx.stroke();
 
-      ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
+      let drewProvided = false;
+      if (useProvidedImage) {
+        try {
+          const qrImg = await loadImage(ATTACHED_QR_IMAGE);
+          if (cancelled) return;
+          ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
+          drewProvided = true;
+        } catch {
+          drewProvided = false;
+        }
+      }
+
+      if (!drewProvided) {
+        const qrCanvas = document.createElement('canvas');
+        await QRCode.toCanvas(qrCanvas, activeUrl, {
+          width: qrSize,
+          margin: 3,
+          errorCorrectionLevel: 'M',
+          color: {
+            dark: '#000000',
+            light: '#FFFFFF',
+          },
+        });
+        if (cancelled) return;
+        ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
+      }
 
       // Sage accent rule
       ctx.fillStyle = '#5C735B';
@@ -140,10 +156,10 @@ export function QrCodeModal({ isOpen, onClose, url }: QrCodeModalProps) {
 
       // Domain label
       ctx.fillStyle = '#705A4A';
-      ctx.font = '500 15px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '500 14px "Plus Jakarta Sans", sans-serif';
       const displayHost = activeUrl.replace(/^https?:\/\//, '');
       const trimmedHost =
-        displayHost.length > 52 ? `${displayHost.slice(0, 49)}...` : displayHost;
+        displayHost.length > 56 ? `${displayHost.slice(0, 53)}...` : displayHost;
       ctx.fillText(trimmedHost, POSTER_W / 2, 758);
     };
 
@@ -151,7 +167,7 @@ export function QrCodeModal({ isOpen, onClose, url }: QrCodeModalProps) {
     return () => {
       cancelled = true;
     };
-  }, [isOpen, activeUrl, t.qr.scanHint]);
+  }, [isOpen, activeUrl, useProvidedImage, t.qr.scanHint]);
 
   if (!isOpen) return null;
 
@@ -202,13 +218,13 @@ export function QrCodeModal({ isOpen, onClose, url }: QrCodeModalProps) {
           {t.qr.modalSubtitle}
         </p>
 
-        {/* Editable URL field so user can paste their Netlify URL to regenerate instantly */}
+        {/* Editable URL field */}
         <div className="mt-4 text-left">
           <label
             htmlFor="qr-url-input"
             className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5C735B] mb-1"
           >
-            {lang === 'vi' ? 'Đường dẫn mã QR (dán link Netlify vào đây)' : 'QR Target URL (paste Netlify URL)'}
+            {lang === 'vi' ? 'Đường dẫn mã QR' : 'QR Target URL'}
           </label>
           <div className="relative">
             <Link2 className="w-3.5 h-3.5 text-[#705A4A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -217,13 +233,13 @@ export function QrCodeModal({ isOpen, onClose, url }: QrCodeModalProps) {
               type="url"
               value={customUrl}
               onChange={(e) => setCustomUrl(e.target.value)}
-              placeholder="https://gao-xanh.netlify.app"
+              placeholder={GAO_XANH_PUBLIC_URL}
               className="w-full pl-8 pr-3 py-2 rounded-lg bg-[#FFFFFF] border border-[#D9C9B4] text-xs text-[#2E1E14] focus:border-[#5C735B] focus:outline-none"
             />
           </div>
         </div>
 
-        {/* High-res canvas poster card showing QR + "Web Gáo Xanh" */}
+        {/* High-res canvas poster card showing the updated QR + "Web Gáo Xanh" */}
         <div className="mt-4 mx-auto w-full max-w-[290px] rounded-xl overflow-hidden border border-[#E6D7C3] shadow-sm bg-[#F9F5F0]">
           <canvas
             ref={posterCanvasRef}
@@ -261,47 +277,5 @@ export function QrCodeModal({ isOpen, onClose, url }: QrCodeModalProps) {
         </div>
       </div>
     </div>
-  );
-}
-
-/** Compact high-contrast scannable QR card rendered directly in the footer */
-export function FooterQrBadge({
-  onOpenModal,
-  url,
-}: {
-  onOpenModal: () => void;
-  url?: string;
-}) {
-  const { t } = useLanguage();
-  const miniCanvasRef = useRef<HTMLCanvasElement>(null);
-  const resolvedUrl = url || getDefaultQrUrl();
-
-  useEffect(() => {
-    if (!miniCanvasRef.current) return;
-    QRCode.toCanvas(miniCanvasRef.current, resolvedUrl, {
-      width: 128,
-      margin: 2,
-      errorCorrectionLevel: 'M',
-      color: {
-        dark: '#000000',
-        light: '#FFFFFF',
-      },
-    }).catch(() => {});
-  }, [resolvedUrl]);
-
-  return (
-    <button
-      type="button"
-      onClick={onOpenModal}
-      aria-label={t.qr.openAria}
-      className="group inline-flex flex-col items-center bg-[#F9F5F0] border border-[#E6D7C3] rounded-xl p-2.5 shadow-sm hover:shadow-md transition-all cursor-pointer shrink-0"
-    >
-      <div className="bg-[#FFFFFF] rounded-lg p-1 overflow-hidden">
-        <canvas ref={miniCanvasRef} className="block w-24 h-24" />
-      </div>
-      <span className="mt-1.5 font-serif-display text-sm font-bold text-[#2E1E14] leading-none group-hover:text-[#5C735B] transition-colors">
-        Web Gáo Xanh
-      </span>
-    </button>
   );
 }

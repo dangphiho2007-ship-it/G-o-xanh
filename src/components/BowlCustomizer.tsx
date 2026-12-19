@@ -1,3 +1,4 @@
+import { Reveal } from './Reveal';
 import {
   useCallback,
   useEffect,
@@ -711,7 +712,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
     >
       <div className="max-w-7xl mx-auto">
         {/* Section Heading */}
-        <div className="max-w-2xl mb-10 md:mb-14">
+        <Reveal className="max-w-2xl mb-10 md:mb-14">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#5C735B] mb-2">
             {t.customizer.eyebrow}
           </p>
@@ -721,7 +722,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
           <p className="mt-3 text-[15px] sm:text-base text-[#6E5544] leading-relaxed">
             {t.customizer.subtitle}
           </p>
-        </div>
+        </Reveal>
 
         {/* Main 2-Column Studio Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">

@@ -15,7 +15,7 @@ export function ProductDetailModal({
   onClose,
   onCustomizeSimilar,
 }: ProductDetailModalProps) {
-  const { addStandardProduct, openCart } = useCart();
+  const { addStandardProduct, buyStandardProductNow, openCart } = useCart();
   const { lang, t } = useLanguage();
   const [quantity, setQuantity] = useState(1);
 
@@ -49,6 +49,11 @@ export function ProductDetailModal({
     addStandardProduct(product, quantity);
     onClose();
     openCart();
+  };
+
+  const handleBuyNow = () => {
+    buyStandardProductNow(product, quantity);
+    onClose();
   };
 
   return (
@@ -145,7 +150,7 @@ export function ProductDetailModal({
 
           {/* Quantity + Purchase Actions */}
           <div className="mt-6 flex flex-col gap-2.5">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
               <div className="inline-flex items-center rounded-xl border border-[#D9C9B4] bg-[#FFFFFF]">
                 <button
                   type="button"
@@ -170,13 +175,23 @@ export function ProductDetailModal({
 
               <button
                 type="button"
+                onClick={handleBuyNow}
+                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#4A3222] hover:bg-[#5C735B] text-[#F9F5F0] font-semibold text-sm py-3 px-4 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {t.pdp.buyNow} · ${(product.price * quantity).toFixed(2)}
+              </button>
+
+              <button
+                type="button"
                 onClick={handleAdd}
-                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#4A3222] hover:bg-[#5C735B] text-[#F9F5F0] font-semibold text-sm py-3 px-4 transition-colors cursor-pointer"
+                aria-label={t.pdp.addToCart((product.price * quantity).toFixed(2))}
+                title={t.pdp.addToCart((product.price * quantity).toFixed(2))}
+                className="p-3 rounded-xl border border-[#D9C9B4] bg-[#FFFFFF] hover:bg-[#E6D7C3]/60 text-[#4A3222] transition-colors cursor-pointer"
               >
                 <ShoppingBag className="w-4 h-4" />
-                {t.pdp.addToCart((product.price * quantity).toFixed(2))}
               </button>
             </div>
+            <p className="text-[11px] font-medium text-[#5C735B]">{t.cart.innerCityFreeShipNote}</p>
 
             {product.customizable && (
               <button

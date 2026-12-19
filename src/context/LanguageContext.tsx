@@ -54,6 +54,7 @@ export interface Translations {
     decreaseQty: string;
     increaseQty: string;
     addToCart: (price: string) => string;
+    buyNow: string;
     customizeSimilar: string;
   };
   customizer: {
@@ -145,14 +146,35 @@ export interface Translations {
     orderRecordedPost: string;
     continueExploring: string;
     checkoutNote: string;
+    buyNow: string;
+    innerCityFreeShipNote: string;
     fullName: string;
     namePlaceholder: string;
     email: string;
     emailPlaceholder: string;
+    phone: string;
+    phonePlaceholder: string;
     address: string;
     addressPlaceholder: string;
-    postalCode: string;
-    postalPlaceholder: string;
+    ward: string;
+    wardPlaceholder: string;
+    city: string;
+    cityPlaceholder: string;
+    promoLabel: string;
+    promoPlaceholder: string;
+    promoApply: string;
+    promoRemove: string;
+    promoHint: string;
+    promoInvalid: string;
+    promoAppliedPct: (code: string, pct: number) => string;
+    promoAppliedAmount: (code: string, amt: string) => string;
+    promoAppliedShip: (code: string) => string;
+    promoMinSpend: (amt: string) => string;
+    discount: string;
+    receiptCustomer: string;
+    receiptPhone: string;
+    receiptAddress: string;
+    receiptPromo: string;
     emptyTitle: string;
     emptyBody: string;
     emptyCta: string;
@@ -237,6 +259,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       decreaseQty: 'Giảm số lượng',
       increaseQty: 'Tăng số lượng',
       addToCart: (price) => `Thêm vào giỏ · $${price}`,
+      buyNow: 'Mua ngay',
       customizeSimilar: 'Tự thiết kế chén này với ảnh & chữ khắc riêng',
     },
     customizer: {
@@ -353,14 +376,35 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       continueExploring: 'Tiếp tục mua sắm',
       checkoutNote:
         'Mọi sản phẩm được gói bằng giấy kraft tái chế, không dùng băng keo nhựa. Đặt hàng demo—không cần thanh toán thẻ.',
+      buyNow: 'Mua ngay',
+      innerCityFreeShipNote: '* Free ship khu vực nội thành',
       fullName: 'Họ và tên',
       namePlaceholder: 'Nguyễn Minh Anh',
       email: 'Email',
       emailPlaceholder: 'minhanh@example.com',
-      address: 'Địa chỉ giao hàng',
-      addressPlaceholder: '48 Đường Dừa Xanh, Nha Trang',
-      postalCode: 'Mã bưu điện',
-      postalPlaceholder: '650000',
+      phone: 'Số điện thoại',
+      phonePlaceholder: '0901 234 567',
+      address: 'Địa chỉ nhà',
+      addressPlaceholder: 'Số 48 Đường Dừa Xanh',
+      ward: 'Phường / Xã',
+      wardPlaceholder: 'Phường Lộc Thọ',
+      city: 'Thành phố / Tỉnh',
+      cityPlaceholder: 'Nha Trang',
+      promoLabel: 'Mã giảm giá',
+      promoPlaceholder: 'Nhập mã (VD: GAOXANH10)',
+      promoApply: 'Áp dụng',
+      promoRemove: 'Bỏ mã',
+      promoHint: 'Mã thử: GAOXANH10 (-10%) · XANH5 (-$5) · FREESHIP',
+      promoInvalid: 'Mã giảm giá chưa hợp lệ.',
+      promoAppliedPct: (code, pct) => `Đã áp dụng ${code} (giảm ${pct}%)`,
+      promoAppliedAmount: (code, amt) => `Đã áp dụng ${code} (giảm $${amt})`,
+      promoAppliedShip: (code) => `Đã áp dụng ${code} (miễn phí giao hàng)`,
+      promoMinSpend: (amt) => `Mã này áp dụng cho đơn từ $${amt}.`,
+      discount: 'Giảm giá',
+      receiptCustomer: 'Khách hàng',
+      receiptPhone: 'SĐT',
+      receiptAddress: 'Địa chỉ',
+      receiptPromo: 'Mã giảm giá',
       emptyTitle: 'Giỏ hàng của bạn đang trống',
       emptyBody: 'Khám phá bộ sưu tập gáo dừa thủ công hoặc tự thiết kế một chiếc chén khắc tên riêng.',
       emptyCta: 'Tự thiết kế chén',
@@ -377,9 +421,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       ecoShipping: 'Phí giao hàng xanh',
       free: 'Miễn phí',
       total: 'Tổng cộng',
-      proceedToCheckout: 'Tiến hành đặt hàng',
+      proceedToCheckout: 'Mua hàng / Đặt hàng',
       back: 'Quay lại',
-      confirmOrder: (total) => `Xác nhận đơn · $${total}`,
+      confirmOrder: (total) => `Xác nhận đặt hàng · $${total}`,
     },
     toast: {
       addedStandard: (name) => `Đã thêm “${name}” vào giỏ hàng`,
@@ -443,6 +487,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       decreaseQty: 'Decrease quantity',
       increaseQty: 'Increase quantity',
       addToCart: (price) => `Add to Cart · $${price}`,
+      buyNow: 'Buy Now',
       customizeSimilar: 'Customize This Bowl With Your Own Image & Engraving',
     },
     customizer: {
@@ -559,14 +604,35 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       continueExploring: 'Continue Exploring',
       checkoutNote:
         'Every bowl ships wrapped in shredded kraft paper with zero plastic tape. Demo checkout—no card required.',
+      buyNow: 'Buy Now',
+      innerCityFreeShipNote: '* Free shipping within inner city areas',
       fullName: 'Full Name',
       namePlaceholder: 'Maya Lin',
       email: 'Email',
       emailPlaceholder: 'maya@example.com',
-      address: 'Shipping Address',
+      phone: 'Phone Number',
+      phonePlaceholder: '+84 901 234 567',
+      address: 'Street Address',
       addressPlaceholder: '48 Banyan Lane',
-      postalCode: 'Postal Code',
-      postalPlaceholder: '94107',
+      ward: 'Ward / District',
+      wardPlaceholder: 'Loc Tho Ward',
+      city: 'City / Province',
+      cityPlaceholder: 'Nha Trang',
+      promoLabel: 'Discount Code',
+      promoPlaceholder: 'Enter code (e.g. GAOXANH10)',
+      promoApply: 'Apply',
+      promoRemove: 'Remove',
+      promoHint: 'Try: GAOXANH10 (-10%) · XANH5 (-$5) · FREESHIP',
+      promoInvalid: 'Invalid discount code.',
+      promoAppliedPct: (code, pct) => `Applied ${code} (${pct}% off)`,
+      promoAppliedAmount: (code, amt) => `Applied ${code} ($${amt} off)`,
+      promoAppliedShip: (code) => `Applied ${code} (free shipping)`,
+      promoMinSpend: (amt) => `This code requires orders of $${amt}+.`,
+      discount: 'Discount',
+      receiptCustomer: 'Customer',
+      receiptPhone: 'Phone',
+      receiptAddress: 'Address',
+      receiptPromo: 'Promo Code',
       emptyTitle: 'Your bag is empty',
       emptyBody: 'Browse our handcrafted shell vessels or design your own engraved coconut bowl.',
       emptyCta: 'Customize a Bowl',
@@ -583,7 +649,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       ecoShipping: 'Eco Shipping',
       free: 'Free',
       total: 'Total',
-      proceedToCheckout: 'Proceed to Checkout',
+      proceedToCheckout: 'Buy Now / Checkout',
       back: 'Back',
       confirmOrder: (total) => `Confirm Order · $${total}`,
     },

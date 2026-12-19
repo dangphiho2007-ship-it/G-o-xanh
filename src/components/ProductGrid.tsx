@@ -1,16 +1,17 @@
 import { useMemo, useState } from 'react';
-import { Leaf, Plus, SlidersHorizontal } from 'lucide-react';
+import { Leaf, ShoppingBag, SlidersHorizontal } from 'lucide-react';
 import { PRODUCT_CATEGORIES, PRODUCTS } from '../data/products';
 import type { Product, ProductCategory } from '../types';
 import { useCart } from '../context/CartContext';
 import { PRODUCT_TRANSLATIONS_VI, useLanguage } from '../context/LanguageContext';
+import { Reveal } from './Reveal';
 
 interface ProductGridProps {
   onSelectProduct: (product: Product) => void;
 }
 
 export function ProductGrid({ onSelectProduct }: ProductGridProps) {
-  const { addStandardProduct } = useCart();
+  const { addStandardProduct, buyStandardProductNow } = useCart();
   const { lang, t } = useLanguage();
   const [activeCategory, setActiveCategory] = useState<ProductCategory>('All');
 
@@ -23,7 +24,7 @@ export function ProductGrid({ onSelectProduct }: ProductGridProps) {
     <section id="shop" className="py-20 md:py-28 px-4 sm:px-6 lg:px-10 bg-[#F9F5F0]">
       <div className="max-w-7xl mx-auto">
         {/* Header & Filter Bar */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 md:mb-12">
+        <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 md:mb-12">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#5C735B] mb-2">
               {t.catalog.eyebrow}
@@ -54,11 +55,11 @@ export function ProductGrid({ onSelectProduct }: ProductGridProps) {
               );
             })}
           </div>
-        </div>
+        </Reveal>
 
         {/* Uniform 3-Column Product Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
-          {filteredProducts.map((product) => {
+          {filteredProducts.map((product, idx) => {
             const loc = lang === 'vi' ? PRODUCT_TRANSLATIONS_VI[product.id] : null;
             const name = loc?.name || product.name;
             const shortTag = loc?.shortTag ?? product.shortTag;
@@ -66,29 +67,29 @@ export function ProductGrid({ onSelectProduct }: ProductGridProps) {
             const ecoImpact = loc?.ecoImpact || product.ecoImpact;
 
             return (
-              <article
-                key={product.id}
-                className="group flex flex-col bg-[#FFFFFF] border border-[#E6D7C3] rounded-2xl overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-[#4A3222]/8"
-              >
-                {/* Product Image (4:3 uniform aspect ratio) */}
-                <button
-                  type="button"
-                  onClick={() => onSelectProduct(product)}
-                  className="relative block w-full aspect-[4/3] overflow-hidden bg-[#F2EBE1] text-left cursor-pointer"
+              <Reveal key={product.id} delayMs={(idx % 3) * 80} className="h-full">
+                <article
+                  className="group h-full flex flex-col bg-[#FFFFFF] border border-[#E6D7C3] rounded-2xl overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-[#4A3222]/10"
                 >
-                  <img
-                    src={product.image}
-                    alt={name}
-                    referrerPolicy="no-referrer"
-                    loading="lazy"
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                  />
-                  {shortTag && (
-                    <span className="absolute top-3 left-3 text-[11px] font-semibold tracking-wide text-[#F9F5F0] bg-[#4A3222]/85 backdrop-blur-sm px-2.5 py-1 rounded">
-                      {shortTag}
-                    </span>
-                  )}
-                </button>
+                  {/* Product Image (4:3 uniform aspect ratio) */}
+                  <button
+                    type="button"
+                    onClick={() => onSelectProduct(product)}
+                    className="card-sheen relative block w-full aspect-[4/3] overflow-hidden bg-[#F2EBE1] text-left cursor-pointer"
+                  >
+                    <img
+                      src={product.image}
+                      alt={name}
+                      referrerPolicy="no-referrer"
+                      loading="lazy"
+                      className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.07]"
+                    />
+                    {shortTag && (
+                      <span className="absolute top-3 left-3 text-[11px] font-semibold tracking-wide text-[#F9F5F0] bg-[#4A3222]/85 backdrop-blur-sm px-2.5 py-1 rounded">
+                        {shortTag}
+                      </span>
+                    )}
+                  </button>
 
                 {/* Card Body */}
                 <div className="flex flex-col flex-1 p-5">
@@ -121,26 +122,35 @@ export function ProductGrid({ onSelectProduct }: ProductGridProps) {
                       ${product.price}.00
                     </span>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => onSelectProduct(product)}
-                        className="text-xs font-semibold text-[#6E5544] hover:text-[#4A3222] px-2.5 py-2 transition-colors whitespace-nowrap cursor-pointer"
+                        className="text-xs font-semibold text-[#6E5544] hover:text-[#4A3222] px-2 py-2 transition-colors whitespace-nowrap cursor-pointer"
                       >
                         {t.catalog.details}
                       </button>
                       <button
                         type="button"
                         onClick={() => addStandardProduct(product, 1)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#4A3222] hover:bg-[#5C735B] text-[#F9F5F0] text-xs font-semibold px-3.5 py-2 transition-colors whitespace-nowrap cursor-pointer"
+                        aria-label={t.catalog.addToCart}
+                        title={t.catalog.addToCart}
+                        className="p-2 rounded-lg border border-[#D9C9B4] text-[#4A3222] hover:bg-[#E6D7C3]/70 transition-colors cursor-pointer"
                       >
-                        <Plus className="w-3.5 h-3.5" />
-                        {t.catalog.addToCart}
+                        <ShoppingBag className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => buyStandardProductNow(product, 1)}
+                        className="inline-flex items-center justify-center rounded-lg bg-[#4A3222] hover:bg-[#5C735B] text-[#F9F5F0] text-xs font-semibold px-3.5 py-2 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        {t.cart.buyNow}
                       </button>
                     </div>
                   </div>
                 </div>
-              </article>
+                </article>
+              </Reveal>
             );
           })}
         </div>

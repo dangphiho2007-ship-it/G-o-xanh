@@ -4,19 +4,26 @@ import { PRODUCT_TRANSLATIONS_VI, useLanguage } from './LanguageContext';
 
 const STORAGE_KEY = 'coconut_craft_studio_cart_v1';
 
+export type DrawerStep = 'bag' | 'checkout' | 'confirmed';
+
 interface CartContextValue {
   items: CartItem[];
   isOpen: boolean;
+  drawerStep: DrawerStep;
   totalItems: number;
   subtotal: number;
   toastMessage: string | null;
   openCart: () => void;
+  openCheckout: () => void;
+  setDrawerStep: (step: DrawerStep) => void;
   closeCart: () => void;
   addStandardProduct: (product: Product, quantity?: number) => void;
+  buyStandardProductNow: (product: Product, quantity?: number) => void;
   addCustomBowl: (params: {
     unitPrice: number;
     thumbnail: string;
     customMeta: CustomBowlMeta;
+    goToCheckout?: boolean;
   }) => void;
   updateQuantity: (cartItemId: string, delta: number) => void;
   removeItem: (cartItemId: string) => void;
@@ -43,6 +50,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     typeof window === 'undefined' ? [] : loadInitialCart()
   );
   const [isOpen, setIsOpen] = useState(false);
+  const [drawerStep, setDrawerStep] = useState<DrawerStep>('bag');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -61,10 +69,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const showToast = (msg: string) => setToastMessage(msg);
 
-  const openCart = () => setIsOpen(true);
+  const openCart = () => {
+    setDrawerStep('bag');
+    setIsOpen(true);
+  };
+
+  const openCheckout = () => {
+    setDrawerStep('checkout');
+    setIsOpen(true);
+  };
+
   const closeCart = () => setIsOpen(false);
 
-  const addStandardProduct = (product: Product, quantity = 1) => {
+  const upsertStandardItem = (product: Product, quantity: number) => {
     setItems((prev) => {
       const existing = prev.find((it) => !it.isCustom && it.productId === product.id);
       if (existing) {
@@ -88,19 +105,31 @@ export function CartProvider({ children }: { children: ReactNode }) {
         },
       ];
     });
+  };
+
+  const addStandardProduct = (product: Product, quantity = 1) => {
+    upsertStandardItem(product, quantity);
     const displayName =
       lang === 'vi' ? PRODUCT_TRANSLATIONS_VI[product.id]?.name || product.name : product.name;
     showToast(t.toast.addedStandard(displayName));
+  };
+
+  const buyStandardProductNow = (product: Product, quantity = 1) => {
+    upsertStandardItem(product, quantity);
+    setDrawerStep('checkout');
+    setIsOpen(true);
   };
 
   const addCustomBowl = ({
     unitPrice,
     thumbnail,
     customMeta,
+    goToCheckout = false,
   }: {
     unitPrice: number;
     thumbnail: string;
     customMeta: CustomBowlMeta;
+    goToCheckout?: boolean;
   }) => {
     const id = `custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     setItems((prev) => [
@@ -117,6 +146,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       },
       ...prev,
     ]);
+    setDrawerStep(goToCheckout ? 'checkout' : 'bag');
     setIsOpen(true);
     showToast(t.toast.addedCustom(t.customizer.sizeLabels[customMeta.sizeId]));
   };
@@ -148,12 +178,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
       value={{
         items,
         isOpen,
+        drawerStep,
         totalItems,
         subtotal,
         toastMessage,
         openCart,
+        openCheckout,
+        setDrawerStep,
         closeCart,
         addStandardProduct,
+        buyStandardProductNow,
         addCustomBowl,
         updateQuantity,
         removeItem,

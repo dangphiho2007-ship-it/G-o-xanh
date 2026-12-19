@@ -1,13 +1,47 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle2, Minus, Plus, ShoppingBag, Trash2, Truck, X } from 'lucide-react';
+import {
+  CheckCircle2,
+  Minus,
+  Plus,
+  ShoppingBag,
+  Tag,
+  Trash2,
+  Truck,
+  X,
+} from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { PRODUCT_TRANSLATIONS_VI, useLanguage } from '../context/LanguageContext';
 import { FREE_SHIPPING_THRESHOLD } from '../data/products';
+
+interface PromoRule {
+  code: string;
+  type: 'percent' | 'fixed' | 'freeship';
+  value: number;
+  minSpend?: number;
+}
+
+const PROMO_CODES: Record<string, PromoRule> = {
+  GAOXANH10: { code: 'GAOXANH10', type: 'percent', value: 10 },
+  XANH5: { code: 'XANH5', type: 'fixed', value: 5, minSpend: 20 },
+  FREESHIP: { code: 'FREESHIP', type: 'freeship', value: 0 },
+};
+
+interface OrderReceipt {
+  orderNumber: string;
+  name: string;
+  email: string;
+  phone: string;
+  fullAddress: string;
+  promoCode?: string;
+  total: number;
+}
 
 export function CartDrawer() {
   const {
     items,
     isOpen,
+    drawerStep: step,
+    setDrawerStep: setStep,
     totalItems,
     subtotal,
     closeCart,
@@ -17,9 +51,20 @@ export function CartDrawer() {
   } = useCart();
   const { lang, t } = useLanguage();
 
-  const [step, setStep] = useState<'bag' | 'checkout' | 'confirmed'>('bag');
-  const [orderNumber, setOrderNumber] = useState('');
-  const [form, setForm] = useState({ name: '', email: '', address: '', postal: '' });
+  const [receipt, setReceipt] = useState<OrderReceipt | null>(null);
+  const [form, setForm] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    address: '',
+    ward: '',
+    city: '',
+  });
+
+  // Promo code state
+  const [promoInput, setPromoInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<PromoRule | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) {
@@ -28,7 +73,7 @@ export function CartDrawer() {
       }, 250);
       return () => window.clearTimeout(timer);
     }
-  }, [isOpen, step]);
+  }, [isOpen, step, setStep]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -41,16 +86,79 @@ export function CartDrawer() {
 
   if (!isOpen) return null;
 
-  const shippingCost = subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : 7;
+  // Discount & shipping calculation
+  let discountAmount = 0;
+  let promoFreeShip = false;
+  if (appliedPromo && subtotal > 0) {
+    if (appliedPromo.minSpend && subtotal < appliedPromo.minSpend) {
+      discountAmount = 0;
+    } else if (appliedPromo.type === 'percent') {
+      discountAmount = +(subtotal * (appliedPromo.value / 100)).toFixed(2);
+    } else if (appliedPromo.type === 'fixed') {
+      discountAmount = Math.min(subtotal, appliedPromo.value);
+    } else if (appliedPromo.type === 'freeship') {
+      promoFreeShip = true;
+    }
+  }
+
+  const discountedSubtotal = Math.max(0, subtotal - discountAmount);
+  const shippingCost =
+    subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 || promoFreeShip ? 0 : 7;
   const remainingForFree = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
   const progressPct = Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100);
-  const orderTotal = subtotal + shippingCost;
+  const orderTotal = +(discountedSubtotal + shippingCost).toFixed(2);
+
+  const handleApplyPromo = () => {
+    const code = promoInput.trim().toUpperCase();
+    setPromoError(null);
+    if (!code) return;
+    const rule = PROMO_CODES[code];
+    if (!rule) {
+      setAppliedPromo(null);
+      setPromoError(t.cart.promoInvalid);
+      return;
+    }
+    if (rule.minSpend && subtotal < rule.minSpend) {
+      setAppliedPromo(null);
+      setPromoError(t.cart.promoMinSpend(String(rule.minSpend)));
+      return;
+    }
+    setAppliedPromo(rule);
+    setPromoInput(rule.code);
+  };
+
+  const handleRemovePromo = () => {
+    setAppliedPromo(null);
+    setPromoInput('');
+    setPromoError(null);
+  };
+
+  const appliedPromoMessage = appliedPromo
+    ? appliedPromo.type === 'percent'
+      ? t.cart.promoAppliedPct(appliedPromo.code, appliedPromo.value)
+      : appliedPromo.type === 'fixed'
+        ? t.cart.promoAppliedAmount(appliedPromo.code, String(appliedPromo.value))
+        : t.cart.promoAppliedShip(appliedPromo.code)
+    : null;
 
   const handlePlaceOrder = (e: FormEvent) => {
     e.preventDefault();
     const num = `GX-${Math.floor(1040 + Math.random() * 8900)}`;
-    setOrderNumber(num);
+    setReceipt({
+      orderNumber: num,
+      name: form.name.trim(),
+      email: form.email.trim(),
+      phone: form.phone.trim(),
+      fullAddress: [form.address.trim(), form.ward.trim(), form.city.trim()]
+        .filter(Boolean)
+        .join(', '),
+      promoCode: appliedPromo?.code,
+      total: orderTotal,
+    });
     clearCart();
+    setAppliedPromo(null);
+    setPromoInput('');
+    setPromoError(null);
     setStep('confirmed');
   };
 
@@ -106,24 +214,57 @@ export function CartDrawer() {
                 style={{ width: `${progressPct}%` }}
               />
             </div>
+            <p className="mt-1.5 text-[11px] font-medium text-[#5C735B]">
+              {t.cart.innerCityFreeShipNote}
+            </p>
           </div>
         )}
 
         {/* Body Content */}
         <div className="flex-1 overflow-y-auto px-5 py-5">
-          {step === 'confirmed' ? (
-            <div className="h-full flex flex-col items-center justify-center text-center px-4">
+          {step === 'confirmed' && receipt ? (
+            <div className="h-full flex flex-col items-center justify-center text-center px-3">
               <CheckCircle2 className="w-14 h-14 text-[#5C735B] mb-4" />
               <h3 className="text-3xl font-semibold text-[#2E1E14]">
-                {t.cart.thankYou(form.name)}
+                {t.cart.thankYou(receipt.name)}
               </h3>
               <p className="mt-2 text-sm text-[#6E5544] leading-relaxed">
                 {t.cart.orderRecordedPre}
-                <strong className="text-[#4A3222] tabular-nums">{orderNumber}</strong>
+                <strong className="text-[#4A3222] tabular-nums">{receipt.orderNumber}</strong>
                 {t.cart.orderRecordedMid}
-                <span className="font-medium text-[#4A3222]">{form.email}</span>
+                <span className="font-medium text-[#4A3222]">{receipt.email}</span>
                 {t.cart.orderRecordedPost}
               </p>
+
+              <div className="mt-5 w-full rounded-xl bg-[#F2EBE1] border border-[#D9C9B4] p-4 text-left text-xs space-y-1.5">
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#705A4A]">{t.cart.receiptCustomer}:</span>
+                  <span className="font-semibold text-[#2E1E14]">{receipt.name}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#705A4A]">{t.cart.receiptPhone}:</span>
+                  <span className="font-semibold text-[#2E1E14] tabular-nums">
+                    {receipt.phone}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#705A4A] shrink-0">{t.cart.receiptAddress}:</span>
+                  <span className="font-medium text-[#2E1E14] text-right">
+                    {receipt.fullAddress}
+                  </span>
+                </div>
+                {receipt.promoCode && (
+                  <div className="flex justify-between gap-2">
+                    <span className="text-[#705A4A]">{t.cart.receiptPromo}:</span>
+                    <span className="font-semibold text-[#5C735B]">{receipt.promoCode}</span>
+                  </div>
+                )}
+                <div className="flex justify-between gap-2 pt-2 mt-1 border-t border-[#D9C9B4] text-sm font-semibold text-[#2E1E14]">
+                  <span>{t.cart.total}:</span>
+                  <span className="tabular-nums">${receipt.total.toFixed(2)}</span>
+                </div>
+              </div>
+
               <button
                 type="button"
                 onClick={() => {
@@ -136,11 +277,13 @@ export function CartDrawer() {
               </button>
             </div>
           ) : step === 'checkout' ? (
-            <form id="checkout-form" onSubmit={handlePlaceOrder} className="space-y-4">
+            <form id="checkout-form" onSubmit={handlePlaceOrder} className="space-y-3.5">
               <p className="text-xs text-[#6E5544] leading-relaxed">{t.cart.checkoutNote}</p>
+
+              {/* Full name */}
               <div>
                 <label className="block text-xs font-semibold text-[#4A3222] mb-1">
-                  {t.cart.fullName}
+                  {t.cart.fullName} *
                 </label>
                 <input
                   required
@@ -151,22 +294,41 @@ export function CartDrawer() {
                   className="w-full px-3.5 py-2.5 rounded-lg bg-[#FFFFFF] border border-[#D9C9B4] text-sm text-[#2E1E14] focus:border-[#5C735B] focus:outline-none"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-[#4A3222] mb-1">
-                  {t.cart.email}
-                </label>
-                <input
-                  required
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  placeholder={t.cart.emailPlaceholder}
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#FFFFFF] border border-[#D9C9B4] text-sm text-[#2E1E14] focus:border-[#5C735B] focus:outline-none"
-                />
+
+              {/* Email + Phone */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#4A3222] mb-1">
+                    {t.cart.email} *
+                  </label>
+                  <input
+                    required
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    placeholder={t.cart.emailPlaceholder}
+                    className="w-full px-3.5 py-2.5 rounded-lg bg-[#FFFFFF] border border-[#D9C9B4] text-sm text-[#2E1E14] focus:border-[#5C735B] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#4A3222] mb-1">
+                    {t.cart.phone} *
+                  </label>
+                  <input
+                    required
+                    type="tel"
+                    value={form.phone}
+                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    placeholder={t.cart.phonePlaceholder}
+                    className="w-full px-3.5 py-2.5 rounded-lg bg-[#FFFFFF] border border-[#D9C9B4] text-sm text-[#2E1E14] focus:border-[#5C735B] focus:outline-none"
+                  />
+                </div>
               </div>
+
+              {/* Street Address */}
               <div>
                 <label className="block text-xs font-semibold text-[#4A3222] mb-1">
-                  {t.cart.address}
+                  {t.cart.address} *
                 </label>
                 <input
                   required
@@ -177,18 +339,96 @@ export function CartDrawer() {
                   className="w-full px-3.5 py-2.5 rounded-lg bg-[#FFFFFF] border border-[#D9C9B4] text-sm text-[#2E1E14] focus:border-[#5C735B] focus:outline-none"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-[#4A3222] mb-1">
-                  {t.cart.postalCode}
+
+              {/* Ward + City */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#4A3222] mb-1">
+                    {t.cart.ward} *
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    value={form.ward}
+                    onChange={(e) => setForm({ ...form, ward: e.target.value })}
+                    placeholder={t.cart.wardPlaceholder}
+                    className="w-full px-3.5 py-2.5 rounded-lg bg-[#FFFFFF] border border-[#D9C9B4] text-sm text-[#2E1E14] focus:border-[#5C735B] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#4A3222] mb-1">
+                    {t.cart.city} *
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    value={form.city}
+                    onChange={(e) => setForm({ ...form, city: e.target.value })}
+                    placeholder={t.cart.cityPlaceholder}
+                    className="w-full px-3.5 py-2.5 rounded-lg bg-[#FFFFFF] border border-[#D9C9B4] text-sm text-[#2E1E14] focus:border-[#5C735B] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Promo / Discount Code */}
+              <div className="pt-2 border-t border-[#E6D7C3]">
+                <label
+                  htmlFor="promo-code-input"
+                  className="block text-xs font-semibold text-[#4A3222] mb-1.5"
+                >
+                  {t.cart.promoLabel}
                 </label>
-                <input
-                  required
-                  type="text"
-                  value={form.postal}
-                  onChange={(e) => setForm({ ...form, postal: e.target.value })}
-                  placeholder={t.cart.postalPlaceholder}
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#FFFFFF] border border-[#D9C9B4] text-sm text-[#2E1E14] focus:border-[#5C735B] focus:outline-none"
-                />
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Tag className="w-3.5 h-3.5 text-[#705A4A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="promo-code-input"
+                      type="text"
+                      value={promoInput}
+                      onChange={(e) => {
+                        setPromoInput(e.target.value.toUpperCase());
+                        setPromoError(null);
+                      }}
+                      placeholder={t.cart.promoPlaceholder}
+                      className="w-full pl-8 pr-3 py-2 rounded-lg bg-[#FFFFFF] border border-[#D9C9B4] text-xs font-medium uppercase tracking-wide text-[#2E1E14] placeholder:normal-case placeholder:tracking-normal focus:border-[#5C735B] focus:outline-none"
+                    />
+                  </div>
+                  {appliedPromo ? (
+                    <button
+                      type="button"
+                      onClick={handleRemovePromo}
+                      className="rounded-lg border border-[#D9C9B4] bg-[#FFFFFF] hover:bg-[#E6D7C3]/50 text-[#6E5544] text-xs font-semibold px-3 py-2 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {t.cart.promoRemove}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleApplyPromo}
+                      className="rounded-lg bg-[#5C735B] hover:bg-[#475B46] text-[#F9F5F0] text-xs font-semibold px-3.5 py-2 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {t.cart.promoApply}
+                    </button>
+                  )}
+                </div>
+
+                {appliedPromoMessage && (
+                  <p className="mt-1.5 text-[11px] font-semibold text-[#5C735B]">
+                    {appliedPromoMessage}
+                  </p>
+                )}
+                {promoError && (
+                  <p className="mt-1.5 text-[11px] font-medium text-[#8C3B2B]">{promoError}</p>
+                )}
+                {!appliedPromoMessage && !promoError && (
+                  <p className="mt-1 text-[11px] text-[#705A4A]">{t.cart.promoHint}</p>
+                )}
+              </div>
+
+              {/* Inner-city free shipping note */}
+              <div className="rounded-xl bg-[#5C735B]/10 border border-[#5C735B]/25 px-3 py-2.5 flex items-center gap-2 text-xs font-medium text-[#3C4F3B]">
+                <Truck className="w-4 h-4 text-[#5C735B] shrink-0" />
+                <span>{t.cart.innerCityFreeShipNote}</span>
               </div>
             </form>
           ) : items.length === 0 ? (
@@ -207,11 +447,12 @@ export function CartDrawer() {
           ) : (
             <ul className="divide-y divide-[#E6D7C3]">
               {items.map((item) => {
-                const displayName = item.isCustom && item.customMeta
-                  ? t.cart.customName(t.customizer.sizeLabels[item.customMeta.sizeId])
-                  : lang === 'vi'
-                    ? PRODUCT_TRANSLATIONS_VI[item.productId]?.name || item.name
-                    : item.name;
+                const displayName =
+                  item.isCustom && item.customMeta
+                    ? t.cart.customName(t.customizer.sizeLabels[item.customMeta.sizeId])
+                    : lang === 'vi'
+                      ? PRODUCT_TRANSLATIONS_VI[item.productId]?.name || item.name
+                      : item.name;
                 const displayCategory = item.isCustom
                   ? t.cart.customCategoryLabel
                   : t.catalog.categories[
@@ -252,7 +493,6 @@ export function CartDrawer() {
                         </button>
                       </div>
 
-                      {/* Custom bowl configuration summary */}
                       {item.isCustom && item.customMeta && (
                         <div className="mt-1.5 space-y-0.5 text-[11px] text-[#6E5544]">
                           <p className="tabular-nums">
@@ -319,6 +559,14 @@ export function CartDrawer() {
                 <span>{t.cart.subtotal}</span>
                 <span className="tabular-nums font-medium">${subtotal.toFixed(2)}</span>
               </div>
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-[#5C735B] font-semibold">
+                  <span>
+                    {t.cart.discount} ({appliedPromo?.code})
+                  </span>
+                  <span className="tabular-nums">-${discountAmount.toFixed(2)}</span>
+                </div>
+              )}
               <div className="flex justify-between text-[#6E5544]">
                 <span>{t.cart.ecoShipping}</span>
                 <span className="tabular-nums font-medium">
