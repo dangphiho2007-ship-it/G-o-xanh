@@ -1,0 +1,6 @@
+{
+  "name": "KOKO — Pure Coconut Water",
+  "description": "One coconut. One bottle. Scroll to crack it open.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+:root {
+  --coco-brown: #4A3222;
+  --coco-espresso: #2E1E14;
+  --coco-cream: #F9F5F0;
+  --coco-sand: #F2EBE1;
+  --coco-beige: #E6D7C3;
+  --coco-border: #D9C9B4;
+  --coco-sage: #5C735B;
+  --coco-sage-dark: #475B46;
+  --coco-muted: #705A4A;
+}
+
+@layer base {
+  html {
+    background-color: var(--coco-cream);
+    color: var(--coco-brown);
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--coco-cream);
+    color: var(--coco-brown);
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-serif-display {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+  }
+
+  ::selection {
+    background-color: var(--coco-brown);
+    color: var(--coco-cream);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--coco-sage);
+    outline-offset: 2px;
+  }
+}
+
+/* Custom earthy range slider styling */
+input[type='range'].studio-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--coco-beige);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type='range'].studio-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--coco-brown);
+  border: 2px solid var(--coco-cream);
+  box-shadow: 0 1px 4px rgba(46, 30, 20, 0.25);
+  cursor: grab;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+input[type='range'].studio-range::-webkit-slider-thumb:hover {
+  background: var(--coco-sage);
+  transform: scale(1.1);
+}
+
+input[type='range'].studio-range::-webkit-slider-thumb:active {
+  cursor: grabbing;
+}
+
+input[type='range'].studio-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--coco-brown);
+  border: 2px solid var(--coco-cream);
+  box-shadow: 0 1px 4px rgba(46, 30, 20, 0.25);
+  cursor: grab;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+/* Hide scrollbars cleanly for horizontal filter strip on mobile */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
