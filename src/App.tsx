@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, Check, Droplets, Leaf, Sparkles, Sun, X } from 'lucide-react';
 import { CartProvider, useCart } from './context/CartContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { Navbar } from './components/Navbar';
 import { ProductGrid } from './components/ProductGrid';
 import { BowlCustomizer } from './components/BowlCustomizer';
@@ -10,6 +11,8 @@ import { CartDrawer } from './components/CartDrawer';
 import { QrCodeModal } from './components/QrCodeModal';
 import { Reveal } from './components/Reveal';
 import { MusicPlayer } from './components/MusicPlayer';
+import { ProcessSection } from './components/ProcessSection';
+import { ContactSection } from './components/ContactSection';
 import { ASSETS } from './data/products';
 import type { BowlSizeId, Product } from './types';
 
@@ -89,7 +92,7 @@ function Storefront() {
   };
 
   return (
-    <div id="top" className="min-h-screen flex flex-col bg-[#F9F5F0] text-[#4A3222]">
+    <div id="top" className="min-h-screen flex flex-col bg-[#F9F5F0] dark:bg-[#16110D] text-[#4A3222] dark:text-[#EFE4D6] transition-colors">
       <Navbar onOpenQr={() => setQrOpen(true)} />
 
       <main className="flex-1">
@@ -179,40 +182,43 @@ function Storefront() {
         {/* Signature Interactive Customizer */}
         <BowlCustomizer preferredSize={preferredBowlSize} />
 
+        {/* Product Crafting Process */}
+        <ProcessSection />
+
         {/* Craftsmanship & Care Section */}
-        <section id="craft" className="py-20 md:py-24 px-4 sm:px-6 lg:px-10 bg-[#F9F5F0]">
+        <section id="craft" className="py-20 md:py-24 px-4 sm:px-6 lg:px-10 bg-[#F9F5F0] dark:bg-[#16110D] transition-colors">
           <div className="max-w-7xl mx-auto">
             <Reveal className="max-w-2xl mb-12">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#5C735B] mb-2">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#5C735B] dark:text-[#9FC29D] mb-2">
                 {t.craft.eyebrow}
               </p>
-              <h2 className="text-4xl sm:text-5xl font-semibold text-[#2E1E14] leading-[1.06] tracking-tight">
+              <h2 className="text-4xl sm:text-5xl font-semibold text-[#2E1E14] dark:text-[#F9F5F0] leading-[1.06] tracking-tight">
                 {t.craft.title}
               </h2>
             </Reveal>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-10 pt-8 border-t border-[#E6D7C3]">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-10 pt-8 border-t border-[#E6D7C3] dark:border-[#3A2D23]">
               <Reveal delayMs={0}>
-                <Leaf className="w-6 h-6 text-[#5C735B] mb-4 animate-float-soft" />
-                <h3 className="text-2xl font-semibold text-[#2E1E14]">{t.craft.pillar1Title}</h3>
-                <p className="mt-2 text-sm text-[#6E5544] leading-relaxed">
+                <Leaf className="w-6 h-6 text-[#5C735B] dark:text-[#9FC29D] mb-4 animate-float-soft" />
+                <h3 className="text-2xl font-semibold text-[#2E1E14] dark:text-[#F9F5F0]">{t.craft.pillar1Title}</h3>
+                <p className="mt-2 text-sm text-[#6E5544] dark:text-[#D1BFA9] leading-relaxed">
                   {t.craft.pillar1Body}
                 </p>
               </Reveal>
 
               <Reveal delayMs={100}>
-                <Droplets className="w-6 h-6 text-[#5C735B] mb-4 animate-float-soft [animation-delay:1.2s]" />
-                <h3 className="text-2xl font-semibold text-[#2E1E14]">{t.craft.pillar2Title}</h3>
-                <p className="mt-2 text-sm text-[#6E5544] leading-relaxed">
+                <Droplets className="w-6 h-6 text-[#5C735B] dark:text-[#9FC29D] mb-4 animate-float-soft [animation-delay:1.2s]" />
+                <h3 className="text-2xl font-semibold text-[#2E1E14] dark:text-[#F9F5F0]">{t.craft.pillar2Title}</h3>
+                <p className="mt-2 text-sm text-[#6E5544] dark:text-[#D1BFA9] leading-relaxed">
                   {t.craft.pillar2Body}
                 </p>
               </Reveal>
 
               <Reveal delayMs={200}>
                 <div id="care">
-                  <Sun className="w-6 h-6 text-[#5C735B] mb-4 animate-float-soft [animation-delay:2.4s]" />
-                  <h3 className="text-2xl font-semibold text-[#2E1E14]">{t.craft.pillar3Title}</h3>
-                  <p className="mt-2 text-sm text-[#6E5544] leading-relaxed">
+                  <Sun className="w-6 h-6 text-[#5C735B] dark:text-[#9FC29D] mb-4 animate-float-soft [animation-delay:2.4s]" />
+                  <h3 className="text-2xl font-semibold text-[#2E1E14] dark:text-[#F9F5F0]">{t.craft.pillar3Title}</h3>
+                  <p className="mt-2 text-sm text-[#6E5544] dark:text-[#D1BFA9] leading-relaxed">
                     {t.craft.pillar3Body}
                   </p>
                 </div>
@@ -220,14 +226,30 @@ function Storefront() {
             </div>
           </div>
         </section>
+
+        {/* Contact Section */}
+        <ContactSection />
       </main>
 
       {/* Footer */}
-      <footer className="bg-[#4A3222] text-[#E6D7C3] py-12 px-4 sm:px-6 lg:px-10">
+      <footer className="bg-[#4A3222] dark:bg-[#110D0A] dark:border-t dark:border-[#3A2D23] text-[#E6D7C3] py-12 px-4 sm:px-6 lg:px-10 transition-colors">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-          <div>
-            <p className="font-serif-display text-2xl font-semibold text-[#F9F5F0]">Gáo Xanh</p>
-            <p className="mt-1 text-xs text-[#CBB69D]">{t.footer.tagline}</p>
+          <div className="flex items-center gap-3.5">
+            <span className="w-11 h-11 rounded-full p-[2px] bg-[#F9F5F0] ring-1 ring-[#E6D7C3]/75 shadow-md shrink-0">
+              <span className="block w-full h-full rounded-full overflow-hidden bg-[#12331E]">
+                <img
+                  src="/assets/aistudio/logo_123_12682af9.png"
+                  alt="Logo Gáo Xanh"
+                  className="w-full h-full object-cover object-center scale-[1.4]"
+                />
+              </span>
+            </span>
+            <div>
+              <p className="font-serif-display text-2xl font-semibold text-[#F9F5F0] leading-tight">
+                Gáo Xanh
+              </p>
+              <p className="mt-0.5 text-xs text-[#D6C3AC]">{t.footer.tagline}</p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-6 text-xs font-medium">
@@ -237,11 +259,14 @@ function Storefront() {
             <a href="#customizer" className="hover:text-[#F9F5F0] transition-colors">
               {t.footer.customizer}
             </a>
+            <a href="#process" className="hover:text-[#F9F5F0] transition-colors">
+              {lang === 'vi' ? 'Quy trình' : 'Process'}
+            </a>
             <a href="#craft" className="hover:text-[#F9F5F0] transition-colors">
               {t.footer.craft}
             </a>
-            <a href="#care" className="hover:text-[#F9F5F0] transition-colors">
-              {t.footer.care}
+            <a href="#contact" className="hover:text-[#F9F5F0] transition-colors">
+              {lang === 'vi' ? 'Liên hệ' : 'Contact'}
             </a>
           </div>
         </div>
@@ -266,10 +291,12 @@ function Storefront() {
 
 export default function App() {
   return (
-    <LanguageProvider>
-      <CartProvider>
-        <Storefront />
-      </CartProvider>
-    </LanguageProvider>
+    <ThemeProvider>
+      <LanguageProvider>
+        <CartProvider>
+          <Storefront />
+        </CartProvider>
+      </LanguageProvider>
+    </ThemeProvider>
   );
 }

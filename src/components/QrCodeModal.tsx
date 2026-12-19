@@ -199,22 +199,25 @@ export function QrCodeModal({ isOpen, onClose, url }: QrCodeModalProps) {
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-md max-h-[92vh] overflow-y-auto bg-[#F9F5F0] border border-[#D9C9B4] rounded-2xl shadow-2xl p-6 text-center"
+        className="relative w-full max-w-md max-h-[92vh] overflow-y-auto bg-[#F9F5F0] dark:bg-[#231B15] border border-[#D9C9B4] dark:border-[#4A3A2E] rounded-2xl shadow-2xl p-6 text-center"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={onClose}
           aria-label={t.qr.closeAria}
-          className="absolute top-3.5 right-3.5 p-2 rounded-full text-[#4A3222] hover:bg-[#E6D7C3]/70 transition-colors cursor-pointer"
+          className="absolute top-3.5 right-3.5 p-2 rounded-full text-[#4A3222] dark:text-[#EFE4D6] hover:bg-[#E6D7C3]/70 dark:hover:bg-[#33271F] transition-colors cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
 
-        <h3 id="qr-modal-title" className="text-3xl font-semibold text-[#2E1E14] leading-tight">
+        <h3
+          id="qr-modal-title"
+          className="text-3xl font-semibold text-[#2E1E14] dark:text-[#F9F5F0] leading-tight"
+        >
           {t.qr.modalTitle}
         </h3>
-        <p className="mt-1.5 text-xs text-[#6E5544] leading-relaxed max-w-xs mx-auto">
+        <p className="mt-1.5 text-xs text-[#6E5544] dark:text-[#D1BFA9] leading-relaxed max-w-xs mx-auto">
           {t.qr.modalSubtitle}
         </p>
 
@@ -222,25 +225,25 @@ export function QrCodeModal({ isOpen, onClose, url }: QrCodeModalProps) {
         <div className="mt-4 text-left">
           <label
             htmlFor="qr-url-input"
-            className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5C735B] mb-1"
+            className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5C735B] dark:text-[#9FC29D] mb-1"
           >
             {lang === 'vi' ? 'Đường dẫn mã QR' : 'QR Target URL'}
           </label>
           <div className="relative">
-            <Link2 className="w-3.5 h-3.5 text-[#705A4A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Link2 className="w-3.5 h-3.5 text-[#705A4A] dark:text-[#BCA68E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               id="qr-url-input"
               type="url"
               value={customUrl}
               onChange={(e) => setCustomUrl(e.target.value)}
               placeholder={GAO_XANH_PUBLIC_URL}
-              className="w-full pl-8 pr-3 py-2 rounded-lg bg-[#FFFFFF] border border-[#D9C9B4] text-xs text-[#2E1E14] focus:border-[#5C735B] focus:outline-none"
+              className="w-full pl-8 pr-3 py-2 rounded-lg bg-[#FFFFFF] dark:bg-[#18120E] border border-[#D9C9B4] dark:border-[#4A3A2E] text-xs text-[#2E1E14] dark:text-[#F9F5F0] focus:border-[#5C735B] dark:focus:border-[#9FC29D] focus:outline-none"
             />
           </div>
         </div>
 
         {/* High-res canvas poster card showing the updated QR + "Web Gáo Xanh" */}
-        <div className="mt-4 mx-auto w-full max-w-[290px] rounded-xl overflow-hidden border border-[#E6D7C3] shadow-sm bg-[#F9F5F0]">
+        <div className="mt-4 mx-auto w-full max-w-[290px] rounded-xl overflow-hidden border border-[#E6D7C3] dark:border-[#4A3A2E] shadow-sm bg-[#F9F5F0]">
           <canvas
             ref={posterCanvasRef}
             aria-label="QR code Web Gáo Xanh"
@@ -252,7 +255,7 @@ export function QrCodeModal({ isOpen, onClose, url }: QrCodeModalProps) {
           <button
             type="button"
             onClick={handleDownload}
-            className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#4A3222] hover:bg-[#5C735B] text-[#F9F5F0] text-sm font-semibold py-3 px-4 transition-colors cursor-pointer"
+            className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#4A3222] dark:bg-[#6E4B33] hover:bg-[#5C735B] dark:hover:bg-[#5C735B] text-[#F9F5F0] text-sm font-semibold py-3 px-4 transition-colors cursor-pointer"
           >
             <Download className="w-4 h-4" />
             {t.qr.downloadPng}
@@ -260,11 +263,11 @@ export function QrCodeModal({ isOpen, onClose, url }: QrCodeModalProps) {
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D9C9B4] bg-[#FFFFFF] hover:bg-[#E6D7C3]/50 text-[#4A3222] text-sm font-semibold py-3 px-4 transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D9C9B4] dark:border-[#4A3A2E] bg-[#FFFFFF] dark:bg-[#18120E] hover:bg-[#E6D7C3]/50 dark:hover:bg-[#33271F] text-[#4A3222] dark:text-[#EFE4D6] text-sm font-semibold py-3 px-4 transition-colors cursor-pointer whitespace-nowrap"
           >
             {copied ? (
               <>
-                <Check className="w-4 h-4 text-[#5C735B]" />
+                <Check className="w-4 h-4 text-[#5C735B] dark:text-[#9FC29D]" />
                 {t.qr.copied}
               </>
             ) : (

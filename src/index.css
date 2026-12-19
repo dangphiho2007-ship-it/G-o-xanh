@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --coco-brown: #4A3222;
@@ -12,6 +13,18 @@
   --coco-muted: #705A4A;
 }
 
+html.dark {
+  --coco-brown: #EFE4D6;
+  --coco-espresso: #F9F5F0;
+  --coco-cream: #16110D;
+  --coco-sand: #1F1812;
+  --coco-beige: #33271F;
+  --coco-border: #4A3A2E;
+  --coco-sage: #8AB089;
+  --coco-sage-dark: #9FC29D;
+  --coco-muted: #CBB69D;
+}
+
 @layer base {
   html {
     background-color: var(--coco-cream);
@@ -20,6 +33,11 @@
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
   }
 
   body {
