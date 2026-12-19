@@ -35,20 +35,19 @@ function createAudioContext(): AudioContext | null {
 
 export function MusicPlayer() {
   const { lang } = useLanguage();
-  const panelRef = useRef<HTMLDivElement>(null);
   const ctxRef = useRef<AudioContext | null>(null);
   const gainRef = useRef<GainNode | null>(null);
   const bufferRef = useRef<AudioBuffer | null>(null);
   const sourceRef = useRef<AudioBufferSourceNode | null>(null);
-  const userPausedRef = useRef(false);
+  // Always start paused/OFF on every page load or reload
+  const isPlayingWantedRef = useRef(false);
   const offsetRef = useRef(0);
   const startedAtRef = useRef(0);
   const volumeRef = useRef(0.85);
   const unmountedRef = useRef(false);
 
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [needsInteraction, setNeedsInteraction] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [volume, setVolume] = useState(0.85);
 
@@ -63,11 +62,9 @@ export function MusicPlayer() {
 
     ctx.onstatechange = () => {
       if (unmountedRef.current) return;
-      const running = ctx.state === 'running';
-      setIsPlaying(running && sourceRef.current !== null && !userPausedRef.current);
-      if (running) {
-        setNeedsInteraction(false);
-      }
+      setIsPlaying(
+        ctx.state === 'running' && sourceRef.current !== null && isPlayingWantedRef.current
+      );
     };
 
     ctxRef.current = ctx;
@@ -95,107 +92,61 @@ export function MusicPlayer() {
     setIsPlaying(false);
   }, []);
 
-  const startSourceIfReady = useCallback(() => {
-    const ctx = ctxRef.current;
-    const gain = gainRef.current;
-    const buffer = bufferRef.current;
-    if (
-      unmountedRef.current ||
-      userPausedRef.current ||
-      !ctx ||
-      !gain ||
-      !buffer ||
-      sourceRef.current
-    ) {
+  const startPlayback = useCallback(async () => {
+    setLoadError(false);
+    isPlayingWantedRef.current = true;
+    const ctx = ensureContext();
+    if (!ctx) {
+      setLoadError(true);
+      isPlayingWantedRef.current = false;
       return;
     }
 
-    const src = ctx.createBufferSource();
-    src.buffer = buffer;
-    src.loop = true;
-    src.connect(gain);
-
-    const safeOffset = offsetRef.current % buffer.duration;
-    startedAtRef.current = ctx.currentTime;
-    src.start(0, safeOffset);
-    sourceRef.current = src;
-
-    if (ctx.state === 'running') {
-      setIsPlaying(true);
-      setNeedsInteraction(false);
-    } else {
-      setIsPlaying(false);
-      setNeedsInteraction(true);
-    }
-  }, []);
-
-  const resumeAndStart = useCallback(() => {
-    if (userPausedRef.current) return;
-    const ctx = ensureContext();
-    if (!ctx) return;
-
-    if (ctx.state === 'suspended') {
-      ctx
-        .resume()
-        .then(() => {
-          if (unmountedRef.current || userPausedRef.current) return;
-          if (ctx.state === 'running') {
-            setNeedsInteraction(false);
-            startSourceIfReady();
-          }
-        })
-        .catch(() => {
-          setNeedsInteraction(true);
-        });
-    } else if (ctx.state === 'running') {
-      setNeedsInteraction(false);
-      startSourceIfReady();
-    }
-  }, [ensureContext, startSourceIfReady]);
-
-  const loadAndDecode = useCallback(async () => {
-    setLoadError(false);
-    setIsLoading(true);
     try {
-      const ctx = ensureContext();
-      if (!ctx) {
-        setLoadError(true);
-        setIsLoading(false);
-        return;
+      if (ctx.state === 'suspended') {
+        await ctx.resume();
       }
-      const rawData = await fetchAudioData();
-      if (unmountedRef.current) return;
 
-      // Always pass a copy so decodeAudioData can safely detach its buffer
-      const decoded = await ctx.decodeAudioData(rawData.slice(0));
-      if (unmountedRef.current) return;
-
-      bufferRef.current = decoded;
-      setIsLoading(false);
-
-      if (!userPausedRef.current) {
-        startSourceIfReady();
-        if (ctx.state === 'suspended') {
-          ctx
-            .resume()
-            .then(() => {
-              if (!unmountedRef.current && !userPausedRef.current && ctx.state === 'running') {
-                setNeedsInteraction(false);
-                setIsPlaying(sourceRef.current !== null);
-              }
-            })
-            .catch(() => {
-              if (!unmountedRef.current) setNeedsInteraction(true);
-            });
+      if (!bufferRef.current) {
+        setIsLoading(true);
+        const rawData = await fetchAudioData();
+        if (unmountedRef.current || !isPlayingWantedRef.current) {
+          setIsLoading(false);
+          return;
         }
+        const decoded = await ctx.decodeAudioData(rawData.slice(0));
+        if (unmountedRef.current || !isPlayingWantedRef.current) {
+          setIsLoading(false);
+          return;
+        }
+        bufferRef.current = decoded;
+        setIsLoading(false);
       }
+
+      const gain = gainRef.current;
+      const buffer = bufferRef.current;
+      if (unmountedRef.current || !isPlayingWantedRef.current || !gain || !buffer) return;
+      if (sourceRef.current) return;
+
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      src.connect(gain);
+
+      const safeOffset = offsetRef.current % buffer.duration;
+      startedAtRef.current = ctx.currentTime;
+      src.start(0, safeOffset);
+      sourceRef.current = src;
+
+      setIsPlaying(ctx.state === 'running');
     } catch {
       if (!unmountedRef.current) {
         setLoadError(true);
         setIsLoading(false);
+        isPlayingWantedRef.current = false;
       }
     }
-  }, [ensureContext, startSourceIfReady]);
+  }, [ensureContext]);
 
   // Keep gain synced to slider volume
   useEffect(() => {
@@ -207,38 +158,26 @@ export function MusicPlayer() {
     }
   }, [volume]);
 
-  // Main lifecycle: decode MP3 + register reliable user-activation unlock
+  // Preload raw MP3 bytes quietly in background without auto-playing; always clean up on unmount
   useEffect(() => {
     unmountedRef.current = false;
-    loadAndDecode();
-
-    const unlockOnGesture = (e: Event) => {
-      if (userPausedRef.current) return;
-      const target = e.target as Node | null;
-      if (target && panelRef.current?.contains(target)) return;
-      resumeAndStart();
-    };
+    isPlayingWantedRef.current = false;
 
     const handleVisibility = () => {
       if (
         document.visibilityState === 'visible' &&
-        !userPausedRef.current &&
+        isPlayingWantedRef.current &&
         ctxRef.current?.state === 'suspended'
       ) {
         ctxRef.current.resume().catch(() => {});
       }
     };
 
-    window.addEventListener('click', unlockOnGesture, { capture: true, passive: true });
-    window.addEventListener('touchend', unlockOnGesture, { capture: true, passive: true });
-    window.addEventListener('keydown', unlockOnGesture, { capture: true, passive: true });
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       unmountedRef.current = true;
-      window.removeEventListener('click', unlockOnGesture, true);
-      window.removeEventListener('touchend', unlockOnGesture, true);
-      window.removeEventListener('keydown', unlockOnGesture, true);
+      isPlayingWantedRef.current = false;
       document.removeEventListener('visibilitychange', handleVisibility);
       stopSource();
       const ctx = ctxRef.current;
@@ -249,45 +188,35 @@ export function MusicPlayer() {
         ctx.close().catch(() => {});
       }
     };
-  }, [loadAndDecode, resumeAndStart, stopSource]);
+  }, [stopSource]);
 
   const toggleMusic = () => {
-    if (loadError) {
-      userPausedRef.current = false;
-      loadAndDecode().then(() => resumeAndStart());
-      return;
-    }
-
-    if (isPlaying) {
-      userPausedRef.current = true;
+    if (isPlaying || isLoading) {
+      isPlayingWantedRef.current = false;
+      setIsLoading(false);
       stopSource();
-      setNeedsInteraction(false);
     } else {
-      userPausedRef.current = false;
-      resumeAndStart();
+      startPlayback();
     }
   };
 
   const handleVolumeChange = (e: ChangeEvent<HTMLInputElement>) => {
     const nextVol = Number(e.target.value);
     setVolume(nextVol);
-    if (nextVol > 0 && !userPausedRef.current && !isPlaying) {
-      resumeAndStart();
-    }
   };
 
   const label = loadError
     ? lang === 'vi'
       ? 'Thử tải lại'
       : 'Retry'
-    : isPlaying
+    : isLoading
       ? lang === 'vi'
-        ? 'Tắt nhạc'
-        : 'Mute'
-      : isLoading
+        ? 'Đang tải...'
+        : 'Loading...'
+      : isPlaying
         ? lang === 'vi'
-          ? 'Đang tải...'
-          : 'Loading...'
+          ? 'Tắt nhạc'
+          : 'Mute'
         : lang === 'vi'
           ? 'Bật nhạc'
           : 'Play music';
@@ -301,14 +230,7 @@ export function MusicPlayer() {
       : 'Play background music';
 
   return (
-    <div
-      ref={panelRef}
-      className={`fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-[#2E1E14]/95 text-[#F9F5F0] border shadow-xl shadow-[#2E1E14]/30 backdrop-blur-md p-1.5 pr-3 transition-all ${
-        needsInteraction && !isPlaying
-          ? 'border-[#E6D7C3] ring-2 ring-[#E6D7C3]/40'
-          : 'border-[#E6D7C3]/30'
-      }`}
-    >
+    <div className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-[#2E1E14]/95 text-[#F9F5F0] border border-[#E6D7C3]/30 shadow-xl shadow-[#2E1E14]/30 backdrop-blur-md p-1.5 pr-3 transition-all">
       <button
         type="button"
         onClick={toggleMusic}
@@ -317,20 +239,7 @@ export function MusicPlayer() {
         title={ariaLabel}
         className="relative inline-flex items-center gap-2 rounded-full bg-[#4A3222] hover:bg-[#5C735B] px-3 py-2 text-xs font-semibold transition-colors cursor-pointer select-none whitespace-nowrap"
       >
-        {needsInteraction && !isPlaying && !isLoading && (
-          <>
-            <span
-              aria-hidden="true"
-              className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#8AB089] animate-ping"
-            />
-            <span
-              aria-hidden="true"
-              className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#8AB089]"
-            />
-          </>
-        )}
-
-        {isLoading && !isPlaying ? (
+        {isLoading ? (
           <Loader2 className="w-4 h-4 text-[#E6D7C3] animate-spin shrink-0" />
         ) : isPlaying ? (
           <>

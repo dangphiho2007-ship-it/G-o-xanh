@@ -531,6 +531,9 @@ export function CartDrawer() {
                               {t.cart.inlayMeta(
                                 item.customMeta.uploadedImageName || t.cart.defaultArtworkName
                               )}
+                              {item.customMeta.logoPlacementLabel
+                                ? ` · ${item.customMeta.logoPlacementLabel}`
+                                : ''}
                             </p>
                           )}
                         </div>

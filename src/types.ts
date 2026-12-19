@@ -43,6 +43,10 @@ export type EngravingPosition = 'rim-top' | 'rim-bottom' | 'center';
 
 export type ImageBlendMode = 'multiply' | 'overlay' | 'source-over';
 
+export type LogoPlacement = 'inside' | 'side';
+
+export type EngravingColor = 'gold' | 'dark';
+
 export interface CustomBowlMeta {
   sizeId: BowlSizeId;
   sizeLabel: string;
@@ -53,11 +57,14 @@ export interface CustomBowlMeta {
   engravingFee: number;
   hasCustomImage: boolean;
   uploadedImageName?: string;
+  logoPlacement?: LogoPlacement;
+  logoPlacementLabel?: string;
   engravingText: string;
   engravingFontId?: EngravingFontId;
   engravingFontLabel: string;
   engravingPositionId?: EngravingPosition;
   engravingPositionLabel: string;
+  engravingColor?: EngravingColor;
   blendMode: ImageBlendMode;
 }
 

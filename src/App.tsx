@@ -248,7 +248,10 @@ function Storefront() {
               <p className="font-serif-display text-2xl font-semibold text-[#F9F5F0] leading-tight">
                 Gáo Xanh
               </p>
-              <p className="mt-0.5 text-xs text-[#D6C3AC]">{t.footer.tagline}</p>
+              <p className="text-[11px] font-medium tracking-[0.04em] text-[#9FC29D] mt-0.5">
+                Dám nghĩ dám làm
+              </p>
+              <p className="mt-1 text-xs text-[#D6C3AC]">{t.footer.tagline}</p>
             </div>
           </div>
 

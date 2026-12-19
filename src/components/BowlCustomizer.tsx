@@ -11,9 +11,12 @@ import {
 } from 'react';
 import {
   AlignCenter,
+  Box,
   Check,
+  Circle,
   Crop,
   ImagePlus,
+  Layers,
   Move,
   RotateCcw,
   RotateCw,
@@ -25,6 +28,9 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { CircularCropModal } from './CircularCropModal';
+import { Bowl3DViewer, type Bowl3DViewerHandle } from './bowl3d/Bowl3DViewer';
+import { drawFront2DBowl } from './bowl3d/draw2DFront';
+import { VerticalBowlSlider } from './bowl3d/VerticalBowlSlider';
 import {
   ASSETS,
   BOWL_SIZE_OPTIONS,
@@ -35,19 +41,25 @@ import {
 } from '../data/products';
 import type {
   BowlSizeId,
+  EngravingColor,
   EngravingFontId,
   EngravingPosition,
   ImageBlendMode,
+  LogoPlacement,
 } from '../types';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useTheme } from '../context/ThemeContext';
 
 interface BowlCustomizerProps {
   preferredSize?: BowlSizeId | null;
 }
 
+type PreviewMode = '3d' | '2d-front' | '2d-top';
+
 const LOGICAL_SIZE = 600;
 const MAX_ENGRAVING_CHARS = 36;
+const BRAND_LOGO_SRC = '/assets/aistudio/logo_123_12682af9.png';
 
 // Vivid glossy hand-painted lotus lacquer sample artwork (no watermark)
 const SAMPLE_LOTUS_LACQUER_SVG = `data:image/svg+xml;utf8,${encodeURIComponent(`
@@ -70,30 +82,23 @@ const SAMPLE_LOTUS_LACQUER_SVG = `data:image/svg+xml;utf8,${encodeURIComponent(`
   </defs>
   <rect width="600" height="600" fill="url(#lacquerBg)"/>
   <circle cx="300" cy="300" r="268" fill="none" stroke="#8C2F1E" stroke-width="10" opacity="0.45"/>
-  <!-- Stem -->
   <path d="M292,315 C265,375 232,420 198,462" fill="none" stroke="#4CA13F" stroke-width="9" stroke-linecap="round"/>
-  <!-- Left leaf -->
   <path d="M220,408 C140,425 88,362 96,282 C120,305 142,270 158,285 C172,298 188,268 205,295 C235,335 238,378 220,408 Z" fill="url(#leafGrad)"/>
   <path d="M214,398 C178,365 148,332 122,300 M186,368 L142,358 M168,348 L178,308" fill="none" stroke="#B7F0B2" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
-  <!-- Bottom center leaf -->
   <path d="M235,442 C185,495 245,540 315,520 C350,510 385,478 368,448 C342,430 282,428 235,442 Z" fill="url(#leafGrad)"/>
   <path d="M242,478 C288,468 326,462 356,456 M288,470 L276,502 M316,466 L312,494" fill="none" stroke="#B7F0B2" stroke-width="2.5" stroke-linecap="round" opacity="0.8"/>
-  <!-- Right leaf -->
   <path d="M322,395 C382,418 475,392 496,320 C465,330 436,302 418,325 C398,340 362,332 322,395 Z" fill="url(#leafGrad)"/>
   <path d="M336,390 C395,375 438,358 476,332 M386,374 L416,340 M415,365 L442,374" fill="none" stroke="#B7F0B2" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
-  <!-- Lotus Petals (Back layer) -->
   <g stroke="#E04628" stroke-width="4" stroke-linejoin="round">
     <path d="M300,192 C270,225 256,272 268,312 C282,298 318,298 332,312 C344,272 330,225 300,192 Z" fill="url(#petalGrad)"/>
     <path d="M225,212 C222,255 242,292 272,316 C276,288 265,248 225,212 Z" fill="url(#petalGrad)"/>
     <path d="M375,212 C378,255 358,292 328,316 C324,288 335,248 375,212 Z" fill="url(#petalGrad)"/>
     <path d="M180,262 C202,302 242,326 278,328 C264,296 232,272 180,262 Z" fill="url(#petalGrad)"/>
     <path d="M420,262 C398,302 358,326 322,328 C336,296 368,272 420,262 Z" fill="url(#petalGrad)"/>
-    <!-- Front Petals -->
     <path d="M210,320 C248,342 282,340 300,325 C288,298 256,286 210,320 Z" fill="url(#petalGrad)"/>
     <path d="M390,320 C352,342 318,340 300,325 C312,298 344,286 390,320 Z" fill="url(#petalGrad)"/>
     <path d="M300,252 C276,282 274,316 300,338 C326,316 324,282 300,252 Z" fill="url(#petalGrad)"/>
   </g>
-  <!-- Golden stamens -->
   <ellipse cx="300" cy="285" rx="22" ry="12" fill="#F4A236" opacity="0.9"/>
 </svg>
 `)}`;
@@ -106,7 +111,6 @@ function drawFallbackBowl(
   outerR: number,
   innerR: number
 ) {
-  // Rim outer wood bevel
   const rimGrad = ctx.createRadialGradient(
     cx - outerR * 0.15,
     cy - outerR * 0.15,
@@ -124,7 +128,6 @@ function drawFallbackBowl(
   ctx.fillStyle = rimGrad;
   ctx.fill();
 
-  // Inner concave cavity
   const innerGrad = ctx.createRadialGradient(
     cx - innerR * 0.18,
     cy - innerR * 0.18,
@@ -140,70 +143,15 @@ function drawFallbackBowl(
   ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
   ctx.fillStyle = innerGrad;
   ctx.fill();
-
-  // Subtle concentric organic wood striations
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.strokeStyle = 'rgba(54, 30, 14, 0.18)';
-  for (let i = 1; i <= 14; i++) {
-    ctx.lineWidth = 1.2 + (i % 3) * 0.6;
-    ctx.beginPath();
-    ctx.ellipse(
-      cx + Math.sin(i * 1.4) * 8,
-      cy + Math.cos(i * 1.1) * 6,
-      innerR * (i / 13),
-      innerR * (i / 14.5),
-      0.15 * i,
-      0,
-      Math.PI * 2
-    );
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-/** Draws curved text symmetrically along a circular arc inside the bowl rim */
-function drawCurvedText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  cx: number,
-  cy: number,
-  radius: number,
-  isTop: boolean
-) {
-  const chars = Array.from(text);
-  if (!chars.length) return;
-
-  const widths = chars.map((ch) => ctx.measureText(ch).width);
-  const letterSpacing = Math.max(1.2, parseFloat(ctx.font) * 0.06);
-  const totalWidth =
-    widths.reduce((sum, w) => sum + w, 0) + Math.max(0, chars.length - 1) * letterSpacing;
-  const totalAngle = totalWidth / Math.max(radius, 1);
-
-  let angle = isTop ? -Math.PI / 2 - totalAngle / 2 : Math.PI / 2 + totalAngle / 2;
-
-  for (let i = 0; i < chars.length; i++) {
-    const ch = chars[i];
-    const w = widths[i];
-    const charAngle = (w + letterSpacing * (i < chars.length - 1 ? 1 : 0)) / radius;
-    const midAngle = isTop ? angle + w / 2 / radius : angle - w / 2 / radius;
-
-    ctx.save();
-    ctx.translate(cx + radius * Math.cos(midAngle), cy + radius * Math.sin(midAngle));
-    ctx.rotate(isTop ? midAngle + Math.PI / 2 : midAngle - Math.PI / 2);
-    ctx.fillText(ch, 0, 0);
-    ctx.restore();
-
-    angle = isTop ? angle + charAngle : angle - charAngle;
-  }
 }
 
 export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
   const { addCustomBowl } = useCart();
   const { lang, t } = useLanguage();
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
 
+  const viewer3DRef = useRef<Bowl3DViewerHandle>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bowlImgRef = useRef<HTMLImageElement | null>(null);
@@ -224,13 +172,18 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
     origOffsetY: 0,
   });
 
+  // Preview mode: 3D turntable default, plus 2D Front and 2D Top Inside
+  const [previewMode, setPreviewMode] = useState<PreviewMode>('3d');
+
   // Configuration state
   const [sizeId, setSizeId] = useState<BowlSizeId>(preferredSize || 'medium');
   const [bowlImgReady, setBowlImgReady] = useState(false);
 
-  // Uploaded image state
+  // Uploaded image / logo state
   const [uploadedImageName, setUploadedImageName] = useState<string>('');
   const [hasCustomImage, setHasCustomImage] = useState(false);
+  const [imageTick, setImageTick] = useState(0);
+  const [logoPlacement, setLogoPlacement] = useState<LogoPlacement>('side');
   const [imgOffset, setImgOffset] = useState({ x: 0, y: 0 });
   const [imgScale, setImgScale] = useState(1.0);
   const [imgRotation, setImgRotation] = useState(0);
@@ -238,12 +191,17 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
   const [blendMode, setBlendMode] = useState<ImageBlendMode>('source-over');
   const [cropModalOpen, setCropModalOpen] = useState(false);
 
-  // Engraving state
+  // Engraving state (always positioned on the OUTER FRONT wall of the bowl)
   const [engravingText, setEngravingText] = useState(t.customizer.defaultEngravingText);
   const [engravingFontId, setEngravingFontId] = useState<EngravingFontId>('script');
   const [engravingFontSize, setEngravingFontSize] = useState(28);
-  const [engravingPosition, setEngravingPosition] =
-    useState<EngravingPosition>('rim-bottom');
+  const [engravingPosition, setEngravingPosition] = useState<EngravingPosition>('center');
+  const [engravingColor, setEngravingColor] = useState<EngravingColor>('gold');
+  const [engravingOffsetY, setEngravingOffsetY] = useState(0);
+
+  // Side vertical bowl rail controls
+  const [elevation3D, setElevation3D] = useState(0.18);
+  const [railMode, setRailMode] = useState<'angle' | 'text' | 'logo'>('angle');
 
   // Interaction & feedback state
   const [isDragging, setIsDragging] = useState(false);
@@ -260,7 +218,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
     }
   }, [preferredSize]);
 
-  // Preload overhead coconut bowl photo
+  // Preload overhead coconut bowl photo for 2D top view
   useEffect(() => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -276,7 +234,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
     img.src = ASSETS.overheadBowl;
   }, []);
 
-  // Re-render once Google Fonts finish loading so canvas engraving uses real webfonts
+  // Re-render once Google Fonts finish loading so canvas & 3D engraving use real webfonts
   useEffect(() => {
     if (typeof document === 'undefined' || !('fonts' in document)) return;
     let active = true;
@@ -287,8 +245,32 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
     ])
       .catch(() => {})
       .finally(() => {
-        if (active) setFontsLoadedTick((t) => t + 1);
+        if (active) setFontsLoadedTick((tick) => tick + 1);
       });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Pre-load the brand Gáo Xanh logo once on mount so the bowl showcases BOTH front text & side logo right away
+  useEffect(() => {
+    let active = true;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (!active || userImgRef.current) return;
+      userImgRef.current = img;
+      setUploadedImageName('Logo Gáo Xanh');
+      setHasCustomImage(true);
+      setLogoPlacement('side');
+      setImgScale(1.38); // crops cream margins cleanly to circular green emblem
+      setImgOffset({ x: 0, y: 0 });
+      setImgRotation(0);
+      setImgOpacity(1.0);
+      setBlendMode('source-over');
+      setImageTick((v) => v + 1);
+    };
+    img.src = BRAND_LOGO_SRC;
     return () => {
       active = false;
     };
@@ -309,11 +291,10 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
   const engravingFee = trimmedText.length > 0 ? ENGRAVING_FEE : 0;
   const totalPrice = selectedSize.basePrice + inlayFee + engravingFee;
 
-  // Derived bowl radii in logical 600×600 canvas space
   const outerR = Math.round(252 * selectedSize.visualScale);
   const innerR = Math.round(outerR * 0.825);
 
-  const renderCanvas = useCallback(
+  const render2DCanvas = useCallback(
     (includeGuides: boolean) => {
       const canvas = canvasRef.current;
       if (!canvas) return;
@@ -331,10 +312,47 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+      if (previewMode === '2d-front') {
+        drawFront2DBowl(ctx, {
+          logicalSize: LOGICAL_SIZE,
+          visualScale: selectedSize.visualScale,
+          diameterCm: selectedSize.diameterCm,
+          radiusCm: selectedSize.radiusCm,
+          isDark,
+          showGuide: includeGuides && showGuide,
+          caliperLabel: `Ø ${selectedSize.diameterCm} cm  ·  ${t.customizer.caliperInner} ${selectedSize.radiusCm} cm`,
+          userImage: userImgRef.current,
+          hasCustomImage,
+          logoPlacement,
+          imgOffset,
+          imgScale,
+          imgRotation,
+          imgOpacity,
+          blendMode,
+          engravingText,
+          engravingFontFamily: selectedFont.family,
+          engravingFontWeight: selectedFont.weight,
+          engravingFontSize,
+          engravingPosition,
+          engravingColor,
+          engravingOffsetY,
+          sideHintLabel:
+            lang === 'vi'
+              ? 'Mặt trước khắc chữ · Logo bên hông tô'
+              : 'Front text engraving · Side logo badge',
+          insideHintLabel:
+            lang === 'vi'
+              ? 'Mặt trước khắc chữ · Logo nằm trong lòng tô'
+              : 'Front text engraving · Logo inside bowl',
+        });
+        ctx.restore();
+        return;
+      }
+
+      // 2D Top Inside view
       const cx = LOGICAL_SIZE / 2;
       const cy = LOGICAL_SIZE / 2;
 
-      // 1. Warm sand linen studio mat background
       const bgGrad = ctx.createRadialGradient(
         cx - 40,
         cy - 60,
@@ -343,14 +361,19 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
         cy,
         LOGICAL_SIZE * 0.72
       );
-      bgGrad.addColorStop(0, '#FAF6F1');
-      bgGrad.addColorStop(0.65, '#F2EBE1');
-      bgGrad.addColorStop(1, '#E7DCCB');
+      if (isDark) {
+        bgGrad.addColorStop(0, '#271E17');
+        bgGrad.addColorStop(0.65, '#1D1611');
+        bgGrad.addColorStop(1, '#140F0B');
+      } else {
+        bgGrad.addColorStop(0, '#FAF6F1');
+        bgGrad.addColorStop(0.65, '#F2EBE1');
+        bgGrad.addColorStop(1, '#E7DCCB');
+      }
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, LOGICAL_SIZE, LOGICAL_SIZE);
 
-      // 2. Soft grounded ambient shadow beneath the coconut bowl
-      ctx.save();
+      // Soft ambient shadow
       const shadowGrad = ctx.createRadialGradient(
         cx + 6,
         cy + 16,
@@ -359,23 +382,19 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
         cy + 16,
         outerR * 1.12
       );
-      shadowGrad.addColorStop(0, 'rgba(54, 34, 20, 0.36)');
-      shadowGrad.addColorStop(0.65, 'rgba(54, 34, 20, 0.14)');
-      shadowGrad.addColorStop(1, 'rgba(54, 34, 20, 0)');
+      shadowGrad.addColorStop(0, isDark ? 'rgba(0,0,0,0.65)' : 'rgba(54, 34, 20, 0.36)');
+      shadowGrad.addColorStop(0.65, isDark ? 'rgba(0,0,0,0.28)' : 'rgba(54, 34, 20, 0.14)');
+      shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = shadowGrad;
       ctx.beginPath();
       ctx.arc(cx + 6, cy + 16, outerR * 1.12, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
 
-      // 3. Draw real overhead coconut bowl photo (clipped cleanly to its outer circular silhouette)
       const bowlImg = bowlImgRef.current;
       const drawBowlPhoto = (alpha = 1, composite: GlobalCompositeOperation = 'source-over') => {
         if (!bowlImg) return false;
         const srcW = bowlImg.naturalWidth;
         const srcH = bowlImg.naturalHeight;
-        // Measured from generated coconut_bowl_overhead image:
-        // center ~ (0.495, 0.492), outer rim radius ~ 0.300 of image width
         const drawScale = outerR / (0.3 * srcW);
         const dw = srcW * drawScale;
         const dh = srcH * drawScale;
@@ -398,15 +417,14 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
       }
       ctx.restore();
 
-      // 4. Inner concave clipping mask for uploaded image + lighting overlay + engraving
+      // Inner circle clip
       ctx.save();
       ctx.beginPath();
       ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
       ctx.clip();
 
       const userImg = userImgRef.current;
-      if (hasCustomImage && userImg) {
-        // Compute base cover size so scale=1 fills the inner circle cleanly
+      if (hasCustomImage && userImg && logoPlacement === 'inside') {
         const minFit = Math.max(
           (innerR * 2) / userImg.naturalWidth,
           (innerR * 2) / userImg.naturalHeight
@@ -428,9 +446,6 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
         ctx.restore();
 
         if (blendMode === 'source-over') {
-          // Crisp glossy lacquer finish inspired by real hand-painted coconut bowls:
-          // Keep colors sharp and vivid (no muddy wood multiply), add only gentle rim depth
-          // plus realistic curved glossy specular reflections.
           const rimDepth = ctx.createRadialGradient(cx, cy, innerR * 0.72, cx, cy, innerR);
           rimDepth.addColorStop(0, 'rgba(0, 0, 0, 0)');
           rimDepth.addColorStop(0.7, 'rgba(18, 12, 8, 0.08)');
@@ -438,7 +453,6 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
           ctx.fillStyle = rimDepth;
           ctx.fillRect(cx - innerR, cy - innerR, innerR * 2, innerR * 2);
 
-          // Glossy curved lacquer reflection arc (bottom-left crescent)
           ctx.save();
           ctx.beginPath();
           ctx.arc(cx, cy, innerR * 0.62, Math.PI * 0.56, Math.PI * 1.02);
@@ -447,36 +461,15 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
           ctx.lineCap = 'round';
           ctx.stroke();
 
-          // Smaller secondary glossy highlight on top-right curve
           ctx.beginPath();
           ctx.arc(cx, cy, innerR * 0.56, -Math.PI * 0.34, -Math.PI * 0.14);
           ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
           ctx.lineWidth = Math.max(4, innerR * 0.025);
           ctx.lineCap = 'round';
           ctx.stroke();
-
-          // Subtle soft specular sheen dot upper-right
-          const sheenDot = ctx.createRadialGradient(
-            cx + innerR * 0.28,
-            cy - innerR * 0.36,
-            1,
-            cx + innerR * 0.28,
-            cy - innerR * 0.36,
-            innerR * 0.16
-          );
-          sheenDot.addColorStop(0, 'rgba(255, 255, 255, 0.32)');
-          sheenDot.addColorStop(1, 'rgba(255, 255, 255, 0)');
-          ctx.fillStyle = sheenDot;
-          ctx.beginPath();
-          ctx.arc(cx + innerR * 0.28, cy - innerR * 0.36, innerR * 0.16, 0, Math.PI * 2);
-          ctx.fill();
           ctx.restore();
         } else {
-          // Wood-inlay blended mode (when user explicitly selects Multiply / Overlay)
-          if (bowlImg) {
-            drawBowlPhoto(0.18, 'soft-light');
-          }
-
+          if (bowlImg) drawBowlPhoto(0.18, 'soft-light');
           const cavityShadow = ctx.createRadialGradient(
             cx - innerR * 0.14,
             cy - innerR * 0.14,
@@ -491,61 +484,27 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
           ctx.fillStyle = cavityShadow;
           ctx.fillRect(cx - innerR, cy - innerR, innerR * 2, innerR * 2);
         }
-      }
-
-      // Crisp inner rim edge definition
-      ctx.beginPath();
-      ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
-      ctx.lineWidth = hasCustomImage && blendMode === 'source-over' ? 4 : 6;
-      ctx.strokeStyle =
-        hasCustomImage && blendMode === 'source-over'
-          ? 'rgba(32, 18, 10, 0.48)'
-          : 'rgba(26, 14, 6, 0.38)';
-      ctx.stroke();
-
-      // 5. Laser-Engraved Name / Text Effect
-      if (trimmedText) {
-        const scaledFontSize = Math.round(engravingFontSize * selectedSize.visualScale);
-        ctx.font = `${selectedFont.weight} ${scaledFontSize}px ${selectedFont.family}`;
+      } else if (hasCustomImage && logoPlacement === 'side') {
+        // Gentle centered note reminding user logo is placed on the outer side wall
+        const note =
+          lang === 'vi'
+            ? 'Logo đang đặt bên hông tô'
+            : 'Logo is placed on the side wall';
+        ctx.font = '600 13px "Plus Jakarta Sans", sans-serif';
+        ctx.fillStyle = 'rgba(249, 245, 240, 0.88)';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-
-        const drawTextLayer = (
-          offsetX: number,
-          offsetY: number,
-          fillStyle: string,
-          alpha: number
-        ) => {
-          ctx.save();
-          ctx.globalAlpha = alpha;
-          ctx.fillStyle = fillStyle;
-          if (engravingPosition === 'center') {
-            ctx.fillText(trimmedText, cx + offsetX, cy + offsetY, innerR * 1.55);
-          } else {
-            const isTop = engravingPosition === 'rim-top';
-            const arcRadius = innerR * (isTop ? 0.72 : 0.73);
-            drawCurvedText(ctx, trimmedText, cx + offsetX, cy + offsetY, arcRadius, isTop);
-          }
-          ctx.restore();
-        };
-
-        if (hasCustomImage && blendMode === 'source-over') {
-          // Crisp gold/cream painted text readable on vivid or dark lacquer photos
-          drawTextLayer(0, 1.4, 'rgba(18, 10, 4, 0.85)', 0.9);
-          drawTextLayer(0, 0, '#F9E7CC', 0.96);
-        } else {
-          // Pass 1: lower light wood inner bevel catchlight
-          drawTextLayer(0, 1.2, 'rgba(245, 214, 178, 0.55)', 0.75);
-          // Pass 2: upper recessed dark shadow edge
-          drawTextLayer(0, -0.9, 'rgba(20, 10, 4, 0.6)', 0.65);
-          // Pass 3: primary charred laser-engraved wood tone
-          drawTextLayer(0, 0, '#2B180C', 0.9);
-        }
+        ctx.fillText(note, cx, cy);
       }
 
-      ctx.restore(); // end inner circle clip
+      ctx.beginPath();
+      ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(26, 14, 6, 0.42)';
+      ctx.stroke();
+      ctx.restore();
 
-      // 6. Subtle live circular grid guides (hidden during clean snapshot export)
+      // Subtle front-wall note badge when viewing from top
       if (includeGuides && showGuide) {
         ctx.save();
         ctx.beginPath();
@@ -557,8 +516,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
           : 'rgba(249, 245, 240, 0.62)';
         ctx.stroke();
 
-        // Circular grid lines inside the bowl when custom image is active or dragging
-        if (hasCustomImage) {
+        if (hasCustomImage && logoPlacement === 'inside') {
           ctx.strokeStyle = isDragging
             ? 'rgba(255, 255, 255, 0.45)'
             : 'rgba(255, 255, 255, 0.24)';
@@ -566,7 +524,6 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
           ctx.beginPath();
           ctx.arc(cx, cy, innerR * 0.66, 0, Math.PI * 2);
           ctx.stroke();
-
           ctx.beginPath();
           ctx.moveTo(cx - innerR, cy);
           ctx.lineTo(cx + innerR, cy);
@@ -576,12 +533,32 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
         }
         ctx.restore();
 
-        // Subtle diameter dimension caliper along bottom of studio mat
+        // Top badge noting where the front engraving lives
+        const noteTop =
+          lang === 'vi'
+            ? 'Chữ khắc nằm ở mặt trước thân tô (xem ở 3D / 2D Mặt trước)'
+            : 'Text is engraved on the front wall (see 3D / 2D Front)';
+        ctx.save();
+        ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
+        const nw = ctx.measureText(noteTop).width;
+        const ny = Math.max(24, cy - outerR - 22);
+        ctx.fillStyle = isDark ? 'rgba(46, 33, 24, 0.92)' : 'rgba(249, 245, 240, 0.94)';
+        ctx.strokeStyle = isDark ? 'rgba(230, 215, 195, 0.25)' : 'rgba(74, 50, 34, 0.2)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(cx - nw / 2 - 12, ny - 12, nw + 24, 24, 12);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = isDark ? '#E6D7C3' : '#4A3222';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(noteTop, cx, ny);
+        ctx.restore();
+
         const barY = cy + outerR + 26;
         if (barY < LOGICAL_SIZE - 16) {
           ctx.save();
-          ctx.strokeStyle = 'rgba(74, 50, 34, 0.42)';
-          ctx.fillStyle = '#4A3222';
+          ctx.strokeStyle = isDark ? 'rgba(230,215,195,0.42)' : 'rgba(74, 50, 34, 0.42)';
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(cx - outerR, barY);
@@ -595,9 +572,9 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
           const label = `Ø ${selectedSize.diameterCm} cm  ·  ${t.customizer.caliperInner} ${selectedSize.radiusCm} cm`;
           ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
           const tw = ctx.measureText(label).width;
-          ctx.fillStyle = '#F2EBE1';
+          ctx.fillStyle = isDark ? '#1D1611' : '#F2EBE1';
           ctx.fillRect(cx - tw / 2 - 10, barY - 9, tw + 20, 18);
-          ctx.fillStyle = '#4A3222';
+          ctx.fillStyle = isDark ? '#E6D7C3' : '#4A3222';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(label, cx, barY);
@@ -610,29 +587,37 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
     [
       blendMode,
       bowlImgReady,
+      engravingColor,
       engravingFontSize,
+      engravingOffsetY,
       engravingPosition,
+      engravingText,
       fontsLoadedTick,
       hasCustomImage,
-      imgOffset.x,
-      imgOffset.y,
+      imageTick,
+      imgOffset,
       imgOpacity,
       imgRotation,
       imgScale,
       innerR,
+      isDark,
       isDragging,
+      lang,
+      logoPlacement,
       outerR,
+      previewMode,
       selectedFont,
       selectedSize,
       showGuide,
       t.customizer.caliperInner,
-      trimmedText,
     ]
   );
 
   useEffect(() => {
-    renderCanvas(true);
-  }, [renderCanvas]);
+    if (previewMode !== '3d') {
+      render2DCanvas(true);
+    }
+  }, [previewMode, render2DCanvas]);
 
   const loadUserImageFile = (file: File) => {
     setUploadError(null);
@@ -657,6 +642,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
         setImgRotation(0);
         setImgOpacity(1.0);
         setBlendMode('source-over');
+        setImageTick((v) => v + 1);
         setCropModalOpen(true);
       };
       img.onerror = () => setUploadError(t.customizer.errReadFile);
@@ -673,6 +659,24 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
     e.target.value = '';
   };
 
+  const handleUseBrandLogo = () => {
+    setUploadError(null);
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      userImgRef.current = img;
+      setUploadedImageName('Logo Gáo Xanh');
+      setHasCustomImage(true);
+      setImgOffset({ x: 0, y: 0 });
+      setImgScale(1.38);
+      setImgRotation(0);
+      setImgOpacity(1.0);
+      setBlendMode('source-over');
+      setImageTick((v) => v + 1);
+    };
+    img.src = BRAND_LOGO_SRC;
+  };
+
   const handleSampleArt = () => {
     setUploadError(null);
     const img = new Image();
@@ -687,6 +691,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
       setImgRotation(0);
       setImgOpacity(1.0);
       setBlendMode('source-over');
+      setImageTick((v) => v + 1);
     };
     img.src = SAMPLE_LOTUS_LACQUER_SVG;
   };
@@ -699,18 +704,32 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
     setImgScale(1);
     setImgRotation(0);
     setUploadError(null);
+    setImageTick((v) => v + 1);
+  };
+
+  const handleLogoPlacementChange = (placement: LogoPlacement) => {
+    setLogoPlacement(placement);
+    if (previewMode === '3d') {
+      viewer3DRef.current?.setCameraPreset(placement === 'inside' ? 'top' : 'side');
+    } else if (placement === 'inside' && previewMode === '2d-front') {
+      setPreviewMode('2d-top');
+    } else if (placement === 'side' && previewMode === '2d-top') {
+      setPreviewMode('2d-front');
+    }
   };
 
   const handleResetDesign = () => {
     handleRemoveImage();
     setSizeId('medium');
+    setLogoPlacement('side');
     setEngravingText('');
     setEngravingFontId('script');
     setEngravingFontSize(28);
-    setEngravingPosition('rim-bottom');
+    setEngravingPosition('center');
+    setEngravingColor('gold');
+    setEngravingOffsetY(0);
   };
 
-  // Drag & drop upload directly onto the canvas wrapper
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDropActive(true);
@@ -723,9 +742,8 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
     if (file) loadUserImageFile(file);
   };
 
-  // Unified pointer events for mouse + touch dragging of the uploaded image
   const handlePointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (!hasCustomImage) return;
+    if (!hasCustomImage || previewMode !== '2d-top' || logoPlacement !== 'inside') return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     canvas.setPointerCapture(e.pointerId);
@@ -763,18 +781,27 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
   };
 
   const handleAddToCart = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    // Render clean snapshot without dashed guides/dimension bar, then restore preview
-    renderCanvas(false);
     let snapshot: string = ASSETS.overheadBowl;
-    try {
-      snapshot = canvas.toDataURL('image/png');
-    } catch {
-      snapshot = ASSETS.overheadBowl;
+    if (previewMode === '3d') {
+      snapshot = viewer3DRef.current?.captureSnapshot() || ASSETS.overheadBowl;
+    } else if (canvasRef.current) {
+      render2DCanvas(false);
+      try {
+        snapshot = canvasRef.current.toDataURL('image/png');
+      } catch {
+        snapshot = ASSETS.overheadBowl;
+      }
+      render2DCanvas(true);
     }
-    renderCanvas(true);
+
+    const logoPlacementLabel =
+      logoPlacement === 'side'
+        ? lang === 'vi'
+          ? 'Bên cạnh tô'
+          : 'Side wall'
+        : lang === 'vi'
+          ? 'Trong lòng tô'
+          : 'Inside bowl';
 
     addCustomBowl({
       unitPrice: totalPrice,
@@ -789,11 +816,14 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
         engravingFee,
         hasCustomImage,
         uploadedImageName: uploadedImageName || undefined,
+        logoPlacement,
+        logoPlacementLabel,
         engravingText: trimmedText,
         engravingFontId: engravingFontId,
         engravingFontLabel: t.customizer.fontFull[engravingFontId],
         engravingPositionId: engravingPosition,
         engravingPositionLabel: t.customizer.placementFull[engravingPosition],
+        engravingColor,
         blendMode,
       },
     });
@@ -802,6 +832,12 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
     window.setTimeout(() => setJustAdded(false), 1800);
   };
 
+  const modeTabs: Array<{ id: PreviewMode; label: string; icon: typeof Box }> = [
+    { id: '3d', label: lang === 'vi' ? 'Mô hình 3D' : '3D Model', icon: Box },
+    { id: '2d-front', label: lang === 'vi' ? '2D Mặt trước' : '2D Front', icon: Layers },
+    { id: '2d-top', label: lang === 'vi' ? '2D Lòng tô' : '2D Inside', icon: Circle },
+  ];
+
   return (
     <section
       id="customizer"
@@ -809,7 +845,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
     >
       <div className="max-w-7xl mx-auto">
         {/* Section Heading */}
-        <Reveal className="max-w-2xl mb-10 md:mb-14">
+        <Reveal className="max-w-2xl mb-10 md:mb-12">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#5C735B] dark:text-[#9FC29D] mb-2">
             {t.customizer.eyebrow}
           </p>
@@ -817,468 +853,798 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
             {t.customizer.title}
           </h2>
           <p className="mt-3 text-[15px] sm:text-base text-[#6E5544] dark:text-[#D1BFA9] leading-relaxed">
-            {t.customizer.subtitle}
+            {lang === 'vi'
+              ? 'Xoay xem mô hình 3D hoặc chuyển sang 2D Mặt trước / 2D Lòng tô. Chữ khắc hiển thị trực tiếp phía trước tô, còn logo đặt linh hoạt bên cạnh hông hoặc trong lòng tô.'
+              : 'Rotate the interactive 3D bowl or switch to 2D Front / 2D Inside. Your laser engraving sits on the front exterior while your logo rests on the side wall or inside cavity.'}
           </p>
         </Reveal>
 
-        {/* Main 2-Column Studio Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-          {/* Left: Live HTML5 Canvas Workbench */}
-          <div className="lg:col-span-7 lg:sticky lg:top-24">
-            <div
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              className={`relative rounded-2xl overflow-hidden bg-[#F2EBE1] dark:bg-[#231B15] border transition-colors ${
-                isDropActive
-                  ? 'border-[#5C735B] dark:border-[#8AB089] ring-2 ring-[#5C735B]/30'
-                  : 'border-[#D9C9B4] dark:border-[#3E3026]'
-              }`}
-            >
-              <canvas
-                ref={canvasRef}
-                onPointerDown={handlePointerDown}
-                onPointerMove={handlePointerMove}
-                onPointerUp={handlePointerEnd}
-                onPointerCancel={handlePointerEnd}
-                aria-label={t.customizer.canvasAria(
-                  t.customizer.sizeLabels[selectedSize.id],
-                  selectedSize.diameterCm
-                )}
-                className={`block w-full aspect-square touch-none select-none ${
-                  hasCustomImage
-                    ? isDragging
-                      ? 'cursor-grabbing'
-                      : 'cursor-grab'
-                    : 'cursor-default'
-                }`}
-              />
-
-              {/* Subtle dropzone prompt while dragging a file over canvas */}
-              {isDropActive && (
-                <div className="absolute inset-0 bg-[#4A3222]/55 backdrop-blur-[2px] flex flex-col items-center justify-center text-[#F9F5F0] pointer-events-none">
-                  <ImagePlus className="w-10 h-10 mb-2" />
-                  <p className="text-base font-medium">{t.customizer.dropOverlay}</p>
-                </div>
-              )}
-
-              {/* Subtle interactive drag hint bar beneath canvas */}
-              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-[#F9F5F0] dark:bg-[#231B15] border-t border-[#D9C9B4] dark:border-[#3E3026] text-xs text-[#6E5544] dark:text-[#D1BFA9]">
-                <div className="flex items-center gap-2">
-                  <Move className="w-3.5 h-3.5 text-[#5C735B] dark:text-[#9FC29D]" />
-                  <span>
-                    {hasCustomImage
-                      ? t.customizer.dragHintWithImage
-                      : t.customizer.dragHintEmpty}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowGuide((g) => !g)}
-                  className="font-medium text-[#4A3222] dark:text-[#F9F5F0] hover:text-[#5C735B] dark:hover:text-[#9FC29D] transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  {showGuide ? t.customizer.hideGuide : t.customizer.showGuide}
-                </button>
-              </div>
-            </div>
+        {/* Separated Step 1: Standalone Bowl Size & Radius Bar */}
+        <div className="mb-8 bg-[#F9F5F0] dark:bg-[#231B15] border border-[#D9C9B4] dark:border-[#3E3026] rounded-2xl p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h3 className="text-xl font-semibold text-[#2E1E14] dark:text-[#F9F5F0]">
+              {t.customizer.step1Title}
+            </h3>
+            <span className="text-xs font-medium text-[#5C735B] dark:text-[#9FC29D] tabular-nums">
+              Ø {selectedSize.diameterCm} cm / {t.customizer.radiusShort} {selectedSize.radiusCm} cm
+            </span>
           </div>
 
-          {/* Right: Controls & Live Order Summary */}
-          <div className="lg:col-span-5 flex flex-col gap-6">
-            {/* Step 1: Bowl Size & Radius */}
-            <div className="bg-[#F9F5F0] dark:bg-[#231B15] border border-[#D9C9B4] dark:border-[#3E3026] rounded-2xl p-5 sm:p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-xl font-semibold text-[#2E1E14] dark:text-[#F9F5F0]">
-                  {t.customizer.step1Title}
-                </h3>
-                <span className="text-xs font-medium text-[#5C735B] dark:text-[#9FC29D] tabular-nums">
-                  Ø {selectedSize.diameterCm} cm / {t.customizer.radiusShort} {selectedSize.radiusCm} cm
-                </span>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2.5">
-                {BOWL_SIZE_OPTIONS.map((opt) => {
-                  const active = opt.id === sizeId;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setSizeId(opt.id)}
-                      className={`text-left rounded-xl p-3 border transition-all cursor-pointer ${
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {BOWL_SIZE_OPTIONS.map((opt) => {
+              const active = opt.id === sizeId;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setSizeId(opt.id)}
+                  className={`flex items-center justify-between sm:block text-left rounded-xl p-3.5 border transition-all cursor-pointer ${
+                    active
+                      ? 'bg-[#4A3222] dark:bg-[#E6D7C3] text-[#F9F5F0] dark:text-[#2E1E14] border-[#4A3222] dark:border-[#E6D7C3] shadow-sm'
+                      : 'bg-[#F9F5F0] dark:bg-[#18120E] text-[#4A3222] dark:text-[#EFE4D6] border-[#D9C9B4] dark:border-[#4A3A2E] hover:border-[#4A3222]/60 dark:hover:border-[#E6D7C3]/60'
+                  }`}
+                >
+                  <div>
+                    <div className="text-sm font-semibold">{t.customizer.sizeLabels[opt.id]}</div>
+                    <div
+                      className={`text-[11px] tabular-nums mt-0.5 ${
                         active
-                          ? 'bg-[#4A3222] dark:bg-[#E6D7C3] text-[#F9F5F0] dark:text-[#2E1E14] border-[#4A3222] dark:border-[#E6D7C3] shadow-sm'
-                          : 'bg-[#F9F5F0] dark:bg-[#18120E] text-[#4A3222] dark:text-[#EFE4D6] border-[#D9C9B4] dark:border-[#4A3A2E] hover:border-[#4A3222]/60 dark:hover:border-[#E6D7C3]/60'
+                          ? 'text-[#E6D7C3] dark:text-[#5A4230]'
+                          : 'text-[#705A4A] dark:text-[#BCA68E]'
                       }`}
                     >
-                      <div className="text-sm font-semibold">{t.customizer.sizeLabels[opt.id]}</div>
-                      <div
-                        className={`text-[11px] tabular-nums mt-0.5 ${
-                          active
-                            ? 'text-[#E6D7C3] dark:text-[#5A4230]'
-                            : 'text-[#705A4A] dark:text-[#BCA68E]'
-                        }`}
-                      >
-                        {opt.diameterCm}cm · r {opt.radiusCm}cm
-                      </div>
-                      <div
-                        className={`text-xs font-semibold tabular-nums mt-2 ${
-                          active
-                            ? 'text-[#F9F5F0] dark:text-[#2E1E14]'
-                            : 'text-[#4A3222] dark:text-[#EFE4D6]'
-                        }`}
-                      >
-                        ${opt.basePrice}
-                      </div>
+                      {opt.diameterCm}cm · r {opt.radiusCm}cm
+                    </div>
+                  </div>
+                  <div
+                    className={`text-sm font-semibold tabular-nums sm:mt-2 ${
+                      active
+                        ? 'text-[#F9F5F0] dark:text-[#2E1E14]'
+                        : 'text-[#4A3222] dark:text-[#EFE4D6]'
+                    }`}
+                  >
+                    ${opt.basePrice}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Main 2-Column Studio Grid: 3D/2D Preview + Separate Scrollable Editor */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+          {/* Left: Interactive 3D & 2D Workbench */}
+          <div className="lg:col-span-7 lg:sticky lg:top-24 space-y-3">
+            {/* Mode Switcher Bar: 3D / 2D Front / 2D Inside */}
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F9F5F0] dark:bg-[#231B15] border border-[#D9C9B4] dark:border-[#3E3026] rounded-xl p-1.5">
+              <div className="grid grid-cols-3 gap-1 flex-1">
+                {modeTabs.map((tab) => {
+                  const Icon = tab.icon;
+                  const active = previewMode === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setPreviewMode(tab.id)}
+                      className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                        active
+                          ? 'bg-[#4A3222] dark:bg-[#E6D7C3] text-[#F9F5F0] dark:text-[#2E1E14] shadow-sm'
+                          : 'text-[#6E5544] dark:text-[#D1BFA9] hover:bg-[#E6D7C3]/60 dark:hover:bg-[#33271F]'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {tab.label}
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Step 2: Custom Image Upload (Inside Bowl) */}
-            <div className="bg-[#F9F5F0] dark:bg-[#231B15] border border-[#D9C9B4] dark:border-[#3E3026] rounded-2xl p-5 sm:p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-xl font-semibold text-[#2E1E14] dark:text-[#F9F5F0]">
-                  {t.customizer.step2Title}
-                </h3>
-                <span className="text-xs font-medium text-[#705A4A] dark:text-[#BCA68E] tabular-nums">
-                  +${IMAGE_INLAY_FEE}
-                </span>
+            <div className="flex items-stretch gap-2.5 sm:gap-3">
+              <div
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                className={`relative flex-1 min-w-0 rounded-2xl overflow-hidden bg-[#F2EBE1] dark:bg-[#1C1611] border transition-colors ${
+                  isDropActive
+                    ? 'border-[#5C735B] dark:border-[#8AB089] ring-2 ring-[#5C735B]/30'
+                    : 'border-[#D9C9B4] dark:border-[#3E3026]'
+                }`}
+              >
+                {previewMode === '3d' ? (
+                  <Bowl3DViewer
+                    ref={viewer3DRef}
+                    lang={lang}
+                    isDark={isDark}
+                    visualScale={selectedSize.visualScale}
+                    diameterCm={selectedSize.diameterCm}
+                    radiusCm={selectedSize.radiusCm}
+                    userImage={userImgRef.current}
+                    hasCustomImage={hasCustomImage && imageTick >= 0}
+                    logoPlacement={logoPlacement}
+                    imgOffset={imgOffset}
+                    imgScale={imgScale}
+                    imgRotation={imgRotation}
+                    imgOpacity={imgOpacity}
+                    blendMode={blendMode}
+                    engravingText={engravingText}
+                    engravingFontFamily={selectedFont.family}
+                    engravingFontWeight={selectedFont.weight}
+                    engravingFontSize={engravingFontSize}
+                    engravingPosition={engravingPosition}
+                    engravingColor={engravingColor}
+                    engravingOffsetY={engravingOffsetY}
+                    fontsLoadedTick={fontsLoadedTick}
+                    onElevationChange={(norm) => setElevation3D(norm)}
+                  />
+                ) : (
+                  <canvas
+                    ref={canvasRef}
+                    onPointerDown={handlePointerDown}
+                    onPointerMove={handlePointerMove}
+                    onPointerUp={handlePointerEnd}
+                    onPointerCancel={handlePointerEnd}
+                    aria-label={t.customizer.canvasAria(
+                      t.customizer.sizeLabels[selectedSize.id],
+                      selectedSize.diameterCm
+                    )}
+                    className={`block w-full aspect-square touch-none select-none ${
+                      previewMode === '2d-top' && hasCustomImage && logoPlacement === 'inside'
+                        ? isDragging
+                          ? 'cursor-grabbing'
+                          : 'cursor-grab'
+                        : 'cursor-default'
+                    }`}
+                  />
+                )}
+
+                {isDropActive && (
+                  <div className="absolute inset-0 bg-[#4A3222]/65 flex flex-col items-center justify-center text-[#F9F5F0] pointer-events-none">
+                    <ImagePlus className="w-10 h-10 mb-2" />
+                    <p className="text-base font-medium">{t.customizer.dropOverlay}</p>
+                  </div>
+                )}
+
+                {/* Subtle interactive hint bar beneath viewport */}
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-[#F9F5F0] dark:bg-[#231B15] border-t border-[#D9C9B4] dark:border-[#3E3026] text-xs text-[#6E5544] dark:text-[#D1BFA9]">
+                  <div className="flex items-center gap-2">
+                    <Move className="w-3.5 h-3.5 text-[#5C735B] dark:text-[#9FC29D]" />
+                    <span>
+                      {previewMode === '3d'
+                        ? lang === 'vi'
+                          ? 'Kéo xoay 360° hoặc kéo thanh lên/xuống bên cạnh tô'
+                          : 'Drag to orbit 360° or use the vertical slider beside the bowl'
+                        : previewMode === '2d-front'
+                          ? lang === 'vi'
+                            ? 'Kéo thanh lên/xuống bên cạnh để chỉnh vị trí chữ hoặc logo'
+                            : 'Use the vertical slider beside the bowl to shift text or logo'
+                          : hasCustomImage && logoPlacement === 'inside'
+                            ? t.customizer.dragHintWithImage
+                            : t.customizer.dragHintEmpty}
+                    </span>
+                  </div>
+                  {previewMode !== '3d' && (
+                    <button
+                      type="button"
+                      onClick={() => setShowGuide((g) => !g)}
+                      className="font-medium text-[#4A3222] dark:text-[#F9F5F0] hover:text-[#5C735B] dark:hover:text-[#9FC29D] transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      {showGuide ? t.customizer.hideGuide : t.customizer.showGuide}
+                    </button>
+                  )}
+                </div>
               </div>
 
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={handleFileChange}
-                className="sr-only"
-              />
+              {/* Dedicated Vertical Up/Down Slider directly beside the bowl */}
+              {(() => {
+                const effectiveMode =
+                  previewMode === '2d-top'
+                    ? 'logo'
+                    : previewMode === '2d-front'
+                      ? railMode === 'angle'
+                        ? 'text'
+                        : railMode
+                      : railMode;
 
-              {!hasCustomImage ? (
-                <div className="flex flex-col gap-3">
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="w-full rounded-xl border-2 border-dashed border-[#CBB69D] dark:border-[#5C493A] bg-[#F2EBE1]/60 dark:bg-[#18120E] hover:bg-[#E6D7C3]/55 dark:hover:bg-[#2A2019] hover:border-[#5C735B] dark:hover:border-[#8AB089] transition-colors py-6 px-4 flex flex-col items-center justify-center text-center cursor-pointer"
-                  >
-                    <ImagePlus className="w-6 h-6 text-[#5C735B] dark:text-[#9FC29D] mb-2" />
-                    <span className="text-sm font-semibold text-[#4A3222] dark:text-[#F9F5F0]">
-                      {t.customizer.uploadButtonTitle}
-                    </span>
-                    <span className="text-xs text-[#705A4A] dark:text-[#BCA68E] mt-1">
-                      {t.customizer.uploadButtonHint(selectedSize.radiusCm)}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSampleArt}
-                    className="self-start inline-flex items-center gap-1.5 text-xs font-semibold text-[#5C735B] dark:text-[#9FC29D] hover:text-[#475B46] dark:hover:text-[#BFD7BD] transition-colors cursor-pointer"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    {t.customizer.sampleArtBtn}
-                  </button>
+                const modes =
+                  previewMode === '3d'
+                    ? [
+                        { id: 'angle', label: lang === 'vi' ? 'Góc tô' : 'Tilt' },
+                        { id: 'text', label: lang === 'vi' ? 'Chữ' : 'Text' },
+                        { id: 'logo', label: 'Logo' },
+                      ]
+                    : previewMode === '2d-front'
+                      ? [
+                          { id: 'text', label: lang === 'vi' ? 'Chữ' : 'Text' },
+                          { id: 'logo', label: 'Logo' },
+                        ]
+                      : undefined;
+
+                if (effectiveMode === 'angle') {
+                  return (
+                    <VerticalBowlSlider
+                      label={lang === 'vi' ? 'Góc tô' : 'Tilt'}
+                      topLabel={lang === 'vi' ? 'Trên' : 'Top'}
+                      bottomLabel={lang === 'vi' ? 'Trước' : 'Front'}
+                      value={elevation3D}
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      displayValue={`${Math.round(elevation3D * 90)}°`}
+                      onChange={(next) => {
+                        setElevation3D(next);
+                        viewer3DRef.current?.setElevation(next);
+                      }}
+                      modes={modes}
+                      activeMode={effectiveMode}
+                      onModeChange={(id) => setRailMode(id as 'angle' | 'text' | 'logo')}
+                      ariaLabel={lang === 'vi' ? 'Thanh kéo xoay tô lên xuống' : 'Vertical bowl tilt slider'}
+                    />
+                  );
+                }
+
+                if (effectiveMode === 'text') {
+                  return (
+                    <VerticalBowlSlider
+                      label={lang === 'vi' ? 'Chữ' : 'Text'}
+                      topLabel={lang === 'vi' ? 'Lên' : 'Up'}
+                      bottomLabel={lang === 'vi' ? 'Xuống' : 'Down'}
+                      value={-engravingOffsetY}
+                      min={-80}
+                      max={80}
+                      step={1}
+                      displayValue={`${engravingOffsetY === 0 ? '0' : `${-engravingOffsetY}`}`}
+                      onChange={(next) => setEngravingOffsetY(-next)}
+                      modes={modes}
+                      activeMode={effectiveMode}
+                      onModeChange={(id) => setRailMode(id as 'angle' | 'text' | 'logo')}
+                      ariaLabel={lang === 'vi' ? 'Thanh kéo chữ khắc lên xuống' : 'Vertical engraving position slider'}
+                    />
+                  );
+                }
+
+                return (
+                  <VerticalBowlSlider
+                    label="Logo"
+                    topLabel={lang === 'vi' ? 'Lên' : 'Up'}
+                    bottomLabel={lang === 'vi' ? 'Xuống' : 'Down'}
+                    value={Math.round(-imgOffset.y)}
+                    min={-160}
+                    max={160}
+                    step={2}
+                    displayValue={`${Math.round(-imgOffset.y)}`}
+                    onChange={(next) => setImgOffset((prev) => ({ ...prev, y: -next }))}
+                    modes={modes}
+                    activeMode={effectiveMode}
+                    onModeChange={(id) => setRailMode(id as 'angle' | 'text' | 'logo')}
+                    ariaLabel={lang === 'vi' ? 'Thanh kéo logo lên xuống' : 'Vertical logo position slider'}
+                  />
+                );
+              })()}
+            </div>
+          </div>
+
+          {/* Right: Independently Scrollable Image & Front Engraving Controls + Pinned Summary */}
+          <div className="lg:col-span-5 flex flex-col gap-5">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#5C735B] dark:text-[#9FC29D]">
+                {lang === 'vi' ? 'Khu vực chỉnh logo & chữ khắc' : 'Logo & Front Engraving'}
+              </span>
+              <span className="text-[11px] text-[#705A4A] dark:text-[#BCA68E]">
+                {lang === 'vi' ? 'Kéo lên / xuống để chỉnh' : 'Scroll to adjust'}
+              </span>
+            </div>
+
+            <div className="studio-scroll max-h-[480px] lg:max-h-[540px] overflow-y-auto pr-2 space-y-5 rounded-2xl">
+              {/* Step 2: Logo / Artwork Placement (Inside or Side) */}
+              <div className="bg-[#F9F5F0] dark:bg-[#231B15] border border-[#D9C9B4] dark:border-[#3E3026] rounded-2xl p-5 sm:p-6">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-lg font-semibold text-[#2E1E14] dark:text-[#F9F5F0]">
+                    {t.customizer.step2Title}
+                  </h3>
+                  <span className="text-xs font-medium text-[#705A4A] dark:text-[#BCA68E] tabular-nums shrink-0 ml-2">
+                    +${IMAGE_INLAY_FEE}
+                  </span>
                 </div>
-              ) : (
-                <div className="space-y-4">
-                  {/* Active file strip + circular grid crop trigger */}
-                  <div className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between gap-3 rounded-lg bg-[#F2EBE1] dark:bg-[#18120E] border border-[#D9C9B4] dark:border-[#4A3A2E] px-3 py-2">
-                      <span className="text-xs font-medium text-[#4A3222] dark:text-[#EFE4D6] truncate">
-                        {uploadedImageName}
+
+                {/* Placement Toggle: Side vs Inside */}
+                <div className="mb-4">
+                  <span className="block text-xs font-medium text-[#4A3222] dark:text-[#EFE4D6] mb-1.5">
+                    {lang === 'vi' ? 'Chọn vị trí đặt logo' : 'Logo Placement'}
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#E6D7C3]/70 dark:bg-[#18120E]">
+                    <button
+                      type="button"
+                      onClick={() => handleLogoPlacementChange('side')}
+                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        logoPlacement === 'side'
+                          ? 'bg-[#4A3222] dark:bg-[#E6D7C3] text-[#F9F5F0] dark:text-[#2E1E14] shadow-sm'
+                          : 'text-[#6E5544] dark:text-[#CBB69D] hover:text-[#4A3222] dark:hover:text-[#F9F5F0]'
+                      }`}
+                    >
+                      {lang === 'vi' ? 'Bên cạnh (hông tô)' : 'Side Wall'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleLogoPlacementChange('inside')}
+                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        logoPlacement === 'inside'
+                          ? 'bg-[#4A3222] dark:bg-[#E6D7C3] text-[#F9F5F0] dark:text-[#2E1E14] shadow-sm'
+                          : 'text-[#6E5544] dark:text-[#CBB69D] hover:text-[#4A3222] dark:hover:text-[#F9F5F0]'
+                      }`}
+                    >
+                      {lang === 'vi' ? 'Trong lòng tô' : 'Inside Bowl'}
+                    </button>
+                  </div>
+                </div>
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleFileChange}
+                  className="sr-only"
+                />
+
+                {!hasCustomImage ? (
+                  <div className="flex flex-col gap-3">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="w-full rounded-xl border-2 border-dashed border-[#CBB69D] dark:border-[#5C493A] bg-[#F2EBE1]/60 dark:bg-[#18120E] hover:bg-[#E6D7C3]/55 dark:hover:bg-[#2A2019] hover:border-[#5C735B] dark:hover:border-[#8AB089] transition-colors py-6 px-4 flex flex-col items-center justify-center text-center cursor-pointer"
+                    >
+                      <ImagePlus className="w-6 h-6 text-[#5C735B] dark:text-[#9FC29D] mb-2" />
+                      <span className="text-sm font-semibold text-[#4A3222] dark:text-[#F9F5F0]">
+                        {t.customizer.uploadButtonTitle}
                       </span>
-                      <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-xs text-[#705A4A] dark:text-[#BCA68E] mt-1">
+                        {t.customizer.uploadButtonHint(selectedSize.radiusCm)}
+                      </span>
+                    </button>
+                    <div className="flex flex-wrap gap-x-4 gap-y-2">
+                      <button
+                        type="button"
+                        onClick={handleUseBrandLogo}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5C735B] dark:text-[#9FC29D] hover:text-[#475B46] dark:hover:text-[#BFD7BD] transition-colors cursor-pointer"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        {lang === 'vi' ? 'Dùng logo Gáo Xanh' : 'Use Gáo Xanh logo'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSampleArt}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6E5544] dark:text-[#D1BFA9] hover:text-[#4A3222] dark:hover:text-[#F9F5F0] transition-colors cursor-pointer"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        {t.customizer.sampleArtBtn}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center justify-between gap-3 rounded-lg bg-[#F2EBE1] dark:bg-[#18120E] border border-[#D9C9B4] dark:border-[#4A3A2E] px-3 py-2">
+                        <span className="text-xs font-medium text-[#4A3222] dark:text-[#EFE4D6] truncate">
+                          {uploadedImageName}
+                        </span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            className="text-xs font-semibold text-[#5C735B] dark:text-[#9FC29D] hover:text-[#475B46] dark:hover:text-[#BFD7BD] cursor-pointer"
+                          >
+                            {t.customizer.replaceImage}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleRemoveImage}
+                            aria-label={t.customizer.removeImageAria}
+                            className="p-1 text-[#705A4A] dark:text-[#BCA68E] hover:text-[#8C3B2B] dark:hover:text-[#F09A89] transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
-                          onClick={() => fileInputRef.current?.click()}
-                          className="text-xs font-semibold text-[#5C735B] dark:text-[#9FC29D] hover:text-[#475B46] dark:hover:text-[#BFD7BD] cursor-pointer"
+                          onClick={() => setCropModalOpen(true)}
+                          className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#5C735B] hover:bg-[#475B46] text-[#F9F5F0] text-xs font-semibold py-2.5 px-3 transition-colors cursor-pointer"
                         >
-                          {t.customizer.replaceImage}
+                          <Crop className="w-3.5 h-3.5" />
+                          {lang === 'vi'
+                            ? 'Lưới tròn chọn ảnh'
+                            : 'Circular Grid Crop'}
                         </button>
                         <button
                           type="button"
-                          onClick={handleRemoveImage}
-                          aria-label={t.customizer.removeImageAria}
-                          className="p-1 text-[#705A4A] dark:text-[#BCA68E] hover:text-[#8C3B2B] dark:hover:text-[#F09A89] transition-colors cursor-pointer"
+                          onClick={handleUseBrandLogo}
+                          className="rounded-xl border border-[#D9C9B4] dark:border-[#4A3A2E] hover:bg-[#E6D7C3] dark:hover:bg-[#33271F] text-[#4A3222] dark:text-[#EFE4D6] text-xs font-semibold py-2.5 px-3 transition-colors cursor-pointer whitespace-nowrap"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          {lang === 'vi' ? 'Logo Gáo Xanh' : 'Gáo Xanh'}
                         </button>
+                        <button
+                          type="button"
+                          onClick={handleSampleArt}
+                          className="rounded-xl border border-[#D9C9B4] dark:border-[#4A3A2E] hover:bg-[#E6D7C3] dark:hover:bg-[#33271F] text-[#4A3222] dark:text-[#EFE4D6] text-xs font-semibold py-2.5 px-3 transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          {lang === 'vi' ? 'Hoa sen' : 'Lotus'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Position Sliders: Up/Down (Y) & Left/Right (X) */}
+                    <div className="grid grid-cols-1 gap-3 pt-1 pb-2 border-b border-[#E6D7C3] dark:border-[#3A2D23]">
+                      <div>
+                        <div className="flex items-center justify-between text-xs mb-1">
+                          <span className="font-medium text-[#4A3222] dark:text-[#EFE4D6]">
+                            {lang === 'vi' ? 'Vị trí lên / xuống' : 'Move up / down'}
+                          </span>
+                          <span className="text-[#705A4A] dark:text-[#BCA68E] tabular-nums">
+                            {Math.round(imgOffset.y)}px
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={-160}
+                          max={160}
+                          step={1}
+                          value={Math.round(imgOffset.y)}
+                          onChange={(e) =>
+                            setImgOffset((prev) => ({
+                              ...prev,
+                              y: parseInt(e.target.value, 10),
+                            }))
+                          }
+                          className="studio-range"
+                        />
+                      </div>
+                      <div>
+                        <div className="flex items-center justify-between text-xs mb-1">
+                          <span className="font-medium text-[#4A3222] dark:text-[#EFE4D6]">
+                            {lang === 'vi' ? 'Vị trí trái / phải' : 'Move left / right'}
+                          </span>
+                          <span className="text-[#705A4A] dark:text-[#BCA68E] tabular-nums">
+                            {Math.round(imgOffset.x)}px
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={-160}
+                          max={160}
+                          step={1}
+                          value={Math.round(imgOffset.x)}
+                          onChange={(e) =>
+                            setImgOffset((prev) => ({
+                              ...prev,
+                              x: parseInt(e.target.value, 10),
+                            }))
+                          }
+                          className="studio-range"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Zoom Slider */}
+                    <div>
+                      <div className="flex items-center justify-between text-xs mb-1.5">
+                        <span className="font-medium text-[#4A3222] dark:text-[#EFE4D6]">
+                          {t.customizer.zoomLabel}
+                        </span>
+                        <span className="text-[#705A4A] dark:text-[#BCA68E] tabular-nums">
+                          {Math.round(imgScale * 100)}%
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <button
+                          type="button"
+                          aria-label={t.customizer.zoomOutAria}
+                          onClick={() => setImgScale((v) => Math.max(0.4, +(v - 0.1).toFixed(2)))}
+                          className="p-1.5 rounded-md border border-[#D9C9B4] dark:border-[#4A3A2E] hover:bg-[#E6D7C3] dark:hover:bg-[#33271F] text-[#4A3222] dark:text-[#EFE4D6] cursor-pointer"
+                        >
+                          <ZoomOut className="w-3.5 h-3.5" />
+                        </button>
+                        <input
+                          type="range"
+                          min={0.4}
+                          max={2.4}
+                          step={0.02}
+                          value={imgScale}
+                          onChange={(e) => setImgScale(parseFloat(e.target.value))}
+                          className="studio-range"
+                        />
+                        <button
+                          type="button"
+                          aria-label={t.customizer.zoomInAria}
+                          onClick={() => setImgScale((v) => Math.min(2.4, +(v + 0.1).toFixed(2)))}
+                          className="p-1.5 rounded-md border border-[#D9C9B4] dark:border-[#4A3A2E] hover:bg-[#E6D7C3] dark:hover:bg-[#33271F] text-[#4A3222] dark:text-[#EFE4D6] cursor-pointer"
+                        >
+                          <ZoomIn className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Rotation Slider */}
+                    <div>
+                      <div className="flex items-center justify-between text-xs mb-1.5">
+                        <span className="font-medium text-[#4A3222] dark:text-[#EFE4D6]">
+                          {t.customizer.rotateLabel}
+                        </span>
+                        <span className="text-[#705A4A] dark:text-[#BCA68E] tabular-nums">
+                          {imgRotation}°
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <button
+                          type="button"
+                          aria-label={t.customizer.rotateLeftAria}
+                          onClick={() => setImgRotation((r) => Math.max(-180, r - 15))}
+                          className="p-1.5 rounded-md border border-[#D9C9B4] dark:border-[#4A3A2E] hover:bg-[#E6D7C3] dark:hover:bg-[#33271F] text-[#4A3222] dark:text-[#EFE4D6] cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                        </button>
+                        <input
+                          type="range"
+                          min={-180}
+                          max={180}
+                          step={1}
+                          value={imgRotation}
+                          onChange={(e) => setImgRotation(parseInt(e.target.value, 10))}
+                          className="studio-range"
+                        />
+                        <button
+                          type="button"
+                          aria-label={t.customizer.rotateRightAria}
+                          onClick={() => setImgRotation((r) => Math.min(180, r + 15))}
+                          className="p-1.5 rounded-md border border-[#D9C9B4] dark:border-[#4A3A2E] hover:bg-[#E6D7C3] dark:hover:bg-[#33271F] text-[#4A3222] dark:text-[#EFE4D6] cursor-pointer"
+                        >
+                          <RotateCw className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Blend Mode & Opacity */}
+                    <div className="grid grid-cols-2 gap-3 pt-1">
+                      <div>
+                        <span className="block text-xs font-medium text-[#4A3222] dark:text-[#EFE4D6] mb-1.5">
+                          {t.customizer.blendLabel}
+                        </span>
+                        <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[#E6D7C3]/70 dark:bg-[#18120E]">
+                          {(['source-over', 'overlay', 'multiply'] as const).map((modeId) => (
+                            <button
+                              key={modeId}
+                              type="button"
+                              onClick={() => setBlendMode(modeId)}
+                              className={`py-1.5 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
+                                blendMode === modeId
+                                  ? 'bg-[#F9F5F0] dark:bg-[#4A3222] text-[#4A3222] dark:text-[#F9F5F0] shadow-sm'
+                                  : 'text-[#6E5544] dark:text-[#CBB69D] hover:text-[#4A3222] dark:hover:text-[#F9F5F0]'
+                              }`}
+                            >
+                              {t.customizer.blendModes[modeId]}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="flex items-center justify-between text-xs mb-1.5">
+                          <span className="font-medium text-[#4A3222] dark:text-[#EFE4D6]">
+                            {t.customizer.opacityLabel}
+                          </span>
+                          <span className="text-[#705A4A] dark:text-[#BCA68E] tabular-nums">
+                            {Math.round(imgOpacity * 100)}%
+                          </span>
+                        </div>
+                        <div className="pt-2.5">
+                          <input
+                            type="range"
+                            min={0.4}
+                            max={1}
+                            step={0.02}
+                            value={imgOpacity}
+                            onChange={(e) => setImgOpacity(parseFloat(e.target.value))}
+                            className="studio-range"
+                          />
+                        </div>
                       </div>
                     </div>
 
                     <button
                       type="button"
-                      onClick={() => setCropModalOpen(true)}
-                      className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#5C735B] hover:bg-[#475B46] text-[#F9F5F0] text-xs font-semibold py-2.5 px-4 transition-colors cursor-pointer"
+                      onClick={() => setImgOffset({ x: 0, y: 0 })}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5C735B] dark:text-[#9FC29D] hover:text-[#475B46] dark:hover:text-[#BFD7BD] cursor-pointer"
                     >
-                      <Crop className="w-3.5 h-3.5" />
-                      {lang === 'vi'
-                        ? 'Mở lưới hình tròn để chọn phần ảnh'
-                        : 'Open Circular Grid Cropper'}
+                      <AlignCenter className="w-3.5 h-3.5" />
+                      {t.customizer.recenterBtn}
                     </button>
                   </div>
+                )}
 
-                  {/* Zoom Slider */}
+                {uploadError && (
+                  <p className="mt-2.5 text-xs font-medium text-[#8C3B2B] dark:text-[#F09A89]">
+                    {uploadError}
+                  </p>
+                )}
+              </div>
+
+              {/* Step 3: Custom Laser Engraving (OUTER FRONT WALL) */}
+              <div className="bg-[#F9F5F0] dark:bg-[#231B15] border border-[#D9C9B4] dark:border-[#3E3026] rounded-2xl p-5 sm:p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-semibold text-[#2E1E14] dark:text-[#F9F5F0]">
+                    {t.customizer.step3Title}
+                  </h3>
+                  <span className="text-xs font-medium text-[#705A4A] dark:text-[#BCA68E] tabular-nums shrink-0 ml-2">
+                    +${ENGRAVING_FEE}
+                  </span>
+                </div>
+
+                <div className="space-y-4">
                   <div>
                     <div className="flex items-center justify-between text-xs mb-1.5">
-                      <span className="font-medium text-[#4A3222] dark:text-[#EFE4D6]">
-                        {t.customizer.zoomLabel}
-                      </span>
+                      <label
+                        htmlFor="engraving-input"
+                        className="font-medium text-[#4A3222] dark:text-[#EFE4D6]"
+                      >
+                        {t.customizer.engravingInputLabel}
+                      </label>
                       <span className="text-[#705A4A] dark:text-[#BCA68E] tabular-nums">
-                        {Math.round(imgScale * 100)}%
+                        {engravingText.length}/{MAX_ENGRAVING_CHARS}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2.5">
-                      <button
-                        type="button"
-                        aria-label={t.customizer.zoomOutAria}
-                        onClick={() => setImgScale((v) => Math.max(0.4, +(v - 0.1).toFixed(2)))}
-                        className="p-1.5 rounded-md border border-[#D9C9B4] dark:border-[#4A3A2E] hover:bg-[#E6D7C3] dark:hover:bg-[#33271F] text-[#4A3222] dark:text-[#EFE4D6] cursor-pointer"
-                      >
-                        <ZoomOut className="w-3.5 h-3.5" />
-                      </button>
+                    <div className="relative">
+                      <Type className="w-4 h-4 text-[#705A4A] dark:text-[#BCA68E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
-                        type="range"
-                        min={0.4}
-                        max={2.4}
-                        step={0.02}
-                        value={imgScale}
-                        onChange={(e) => setImgScale(parseFloat(e.target.value))}
-                        className="studio-range"
+                        id="engraving-input"
+                        type="text"
+                        maxLength={MAX_ENGRAVING_CHARS}
+                        value={engravingText}
+                        onChange={(e) => {
+                          setEngravingText(e.target.value);
+                          if (previewMode === '3d') {
+                            viewer3DRef.current?.setCameraPreset('front');
+                          }
+                        }}
+                        placeholder={t.customizer.engravingPlaceholder}
+                        className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-[#FFFFFF] dark:bg-[#18120E] border border-[#D9C9B4] dark:border-[#4A3A2E] text-sm text-[#2E1E14] dark:text-[#F9F5F0] placeholder:text-[#A4907E] dark:placeholder:text-[#8E7A68] focus:border-[#5C735B] dark:focus:border-[#9FC29D] focus:outline-none"
                       />
+                    </div>
+                  </div>
+
+                  {/* Engraving Finish: Gold vs Dark Laser */}
+                  <div>
+                    <span className="block text-xs font-medium text-[#4A3222] dark:text-[#EFE4D6] mb-1.5">
+                      {lang === 'vi' ? 'Màu nét khắc mặt trước' : 'Engraving Finish'}
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#E6D7C3]/70 dark:bg-[#18120E]">
                       <button
                         type="button"
-                        aria-label={t.customizer.zoomInAria}
-                        onClick={() => setImgScale((v) => Math.min(2.4, +(v + 0.1).toFixed(2)))}
-                        className="p-1.5 rounded-md border border-[#D9C9B4] dark:border-[#4A3A2E] hover:bg-[#E6D7C3] dark:hover:bg-[#33271F] text-[#4A3222] dark:text-[#EFE4D6] cursor-pointer"
+                        onClick={() => setEngravingColor('gold')}
+                        className={`py-1.5 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                          engravingColor === 'gold'
+                            ? 'bg-[#4A3222] dark:bg-[#E6D7C3] text-[#F9F5F0] dark:text-[#2E1E14] shadow-sm'
+                            : 'text-[#6E5544] dark:text-[#CBB69D] hover:text-[#4A3222] dark:hover:text-[#F9F5F0]'
+                        }`}
                       >
-                        <ZoomIn className="w-3.5 h-3.5" />
+                        {lang === 'vi' ? 'Vàng sáng nổi' : 'Gold Leaf'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEngravingColor('dark')}
+                        className={`py-1.5 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                          engravingColor === 'dark'
+                            ? 'bg-[#4A3222] dark:bg-[#E6D7C3] text-[#F9F5F0] dark:text-[#2E1E14] shadow-sm'
+                            : 'text-[#6E5544] dark:text-[#CBB69D] hover:text-[#4A3222] dark:hover:text-[#F9F5F0]'
+                        }`}
+                      >
+                        {lang === 'vi' ? 'Khắc cháy tối' : 'Charred Wood'}
                       </button>
                     </div>
                   </div>
 
-                  {/* Rotation Slider */}
+                  {/* Font selector */}
                   <div>
-                    <div className="flex items-center justify-between text-xs mb-1.5">
-                      <span className="font-medium text-[#4A3222] dark:text-[#EFE4D6]">
-                        {t.customizer.rotateLabel}
-                      </span>
-                      <span className="text-[#705A4A] dark:text-[#BCA68E] tabular-nums">
-                        {imgRotation}°
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2.5">
-                      <button
-                        type="button"
-                        aria-label={t.customizer.rotateLeftAria}
-                        onClick={() => setImgRotation((r) => Math.max(-180, r - 15))}
-                        className="p-1.5 rounded-md border border-[#D9C9B4] dark:border-[#4A3A2E] hover:bg-[#E6D7C3] dark:hover:bg-[#33271F] text-[#4A3222] dark:text-[#EFE4D6] cursor-pointer"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                      </button>
-                      <input
-                        type="range"
-                        min={-180}
-                        max={180}
-                        step={1}
-                        value={imgRotation}
-                        onChange={(e) => setImgRotation(parseInt(e.target.value, 10))}
-                        className="studio-range"
-                      />
-                      <button
-                        type="button"
-                        aria-label={t.customizer.rotateRightAria}
-                        onClick={() => setImgRotation((r) => Math.min(180, r + 15))}
-                        className="p-1.5 rounded-md border border-[#D9C9B4] dark:border-[#4A3A2E] hover:bg-[#E6D7C3] dark:hover:bg-[#33271F] text-[#4A3222] dark:text-[#EFE4D6] cursor-pointer"
-                      >
-                        <RotateCw className="w-3.5 h-3.5" />
-                      </button>
+                    <span className="block text-xs font-medium text-[#4A3222] dark:text-[#EFE4D6] mb-1.5">
+                      {t.customizer.fontLabel}
+                    </span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {ENGRAVING_FONTS.map((f) => {
+                        const active = f.id === engravingFontId;
+                        return (
+                          <button
+                            key={f.id}
+                            type="button"
+                            onClick={() => setEngravingFontId(f.id)}
+                            className={`rounded-lg py-2 px-2 border text-center transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-[#4A3222] dark:bg-[#E6D7C3] text-[#F9F5F0] dark:text-[#2E1E14] border-[#4A3222] dark:border-[#E6D7C3]'
+                                : 'bg-[#FFFFFF] dark:bg-[#18120E] text-[#4A3222] dark:text-[#EFE4D6] border-[#D9C9B4] dark:border-[#4A3A2E] hover:border-[#4A3222]/60 dark:hover:border-[#E6D7C3]/60'
+                            }`}
+                          >
+                            <span
+                              className="block text-base leading-none mb-1"
+                              style={{ fontFamily: f.family }}
+                            >
+                              Aa
+                            </span>
+                            <span className="block text-[10px] font-medium tracking-wide truncate">
+                              {t.customizer.fontShort[f.id]}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
-                  {/* Blend Mode & Opacity */}
-                  <div className="grid grid-cols-2 gap-3 pt-1">
+                  {/* Position on Front Wall + Font Size */}
+                  <div className="space-y-3">
                     <div>
                       <span className="block text-xs font-medium text-[#4A3222] dark:text-[#EFE4D6] mb-1.5">
-                        {t.customizer.blendLabel}
+                        {t.customizer.placementLabel}
                       </span>
                       <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[#E6D7C3]/70 dark:bg-[#18120E]">
-                        {(['source-over', 'overlay', 'multiply'] as const).map((modeId) => (
+                        {ENGRAVING_POSITIONS.map((pos) => (
                           <button
-                            key={modeId}
+                            key={pos.id}
                             type="button"
-                            onClick={() => setBlendMode(modeId)}
-                            className={`py-1.5 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
-                              blendMode === modeId
+                            onClick={() => setEngravingPosition(pos.id)}
+                            className={`py-1.5 px-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap truncate cursor-pointer ${
+                              engravingPosition === pos.id
                                 ? 'bg-[#F9F5F0] dark:bg-[#4A3222] text-[#4A3222] dark:text-[#F9F5F0] shadow-sm'
                                 : 'text-[#6E5544] dark:text-[#CBB69D] hover:text-[#4A3222] dark:hover:text-[#F9F5F0]'
                             }`}
                           >
-                            {t.customizer.blendModes[modeId]}
+                            {t.customizer.placementShort[pos.id]}
                           </button>
                         ))}
                       </div>
                     </div>
+
                     <div>
                       <div className="flex items-center justify-between text-xs mb-1.5">
                         <span className="font-medium text-[#4A3222] dark:text-[#EFE4D6]">
-                          {t.customizer.opacityLabel}
+                          {lang === 'vi' ? 'Vị trí chữ lên / xuống' : 'Text Vertical Offset'}
                         </span>
                         <span className="text-[#705A4A] dark:text-[#BCA68E] tabular-nums">
-                          {Math.round(imgOpacity * 100)}%
+                          {-engravingOffsetY}px
                         </span>
                       </div>
-                      <div className="pt-2.5">
-                        <input
-                          type="range"
-                          min={0.4}
-                          max={1}
-                          step={0.02}
-                          value={imgOpacity}
-                          onChange={(e) => setImgOpacity(parseFloat(e.target.value))}
-                          className="studio-range"
-                        />
+                      <input
+                        type="range"
+                        min={-80}
+                        max={80}
+                        step={1}
+                        value={-engravingOffsetY}
+                        onChange={(e) => setEngravingOffsetY(-parseInt(e.target.value, 10))}
+                        className="studio-range"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between text-xs mb-1.5">
+                        <span className="font-medium text-[#4A3222] dark:text-[#EFE4D6]">
+                          {t.customizer.letterSizeLabel}
+                        </span>
+                        <span className="text-[#705A4A] dark:text-[#BCA68E] tabular-nums">
+                          {engravingFontSize}px
+                        </span>
                       </div>
+                      <input
+                        type="range"
+                        min={16}
+                        max={44}
+                        step={1}
+                        value={engravingFontSize}
+                        onChange={(e) => setEngravingFontSize(parseInt(e.target.value, 10))}
+                        className="studio-range"
+                      />
                     </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setImgOffset({ x: 0, y: 0 })}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5C735B] dark:text-[#9FC29D] hover:text-[#475B46] dark:hover:text-[#BFD7BD] cursor-pointer"
-                  >
-                    <AlignCenter className="w-3.5 h-3.5" />
-                    {t.customizer.recenterBtn}
-                  </button>
-                </div>
-              )}
-
-              {uploadError && (
-                <p className="mt-2.5 text-xs font-medium text-[#8C3B2B] dark:text-[#F09A89]">
-                  {uploadError}
-                </p>
-              )}
-            </div>
-
-            {/* Step 3: Custom Laser Engraving */}
-            <div className="bg-[#F9F5F0] dark:bg-[#231B15] border border-[#D9C9B4] dark:border-[#3E3026] rounded-2xl p-5 sm:p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-xl font-semibold text-[#2E1E14] dark:text-[#F9F5F0]">
-                  {t.customizer.step3Title}
-                </h3>
-                <span className="text-xs font-medium text-[#705A4A] dark:text-[#BCA68E] tabular-nums">
-                  +${ENGRAVING_FEE}
-                </span>
-              </div>
-
-              <div className="space-y-4">
-                <div>
-                  <div className="flex items-center justify-between text-xs mb-1.5">
-                    <label
-                      htmlFor="engraving-input"
-                      className="font-medium text-[#4A3222] dark:text-[#EFE4D6]"
-                    >
-                      {t.customizer.engravingInputLabel}
-                    </label>
-                    <span className="text-[#705A4A] dark:text-[#BCA68E] tabular-nums">
-                      {engravingText.length}/{MAX_ENGRAVING_CHARS}
-                    </span>
-                  </div>
-                  <div className="relative">
-                    <Type className="w-4 h-4 text-[#705A4A] dark:text-[#BCA68E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="engraving-input"
-                      type="text"
-                      maxLength={MAX_ENGRAVING_CHARS}
-                      value={engravingText}
-                      onChange={(e) => setEngravingText(e.target.value)}
-                      placeholder={t.customizer.engravingPlaceholder}
-                      className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-[#FFFFFF] dark:bg-[#18120E] border border-[#D9C9B4] dark:border-[#4A3A2E] text-sm text-[#2E1E14] dark:text-[#F9F5F0] placeholder:text-[#A4907E] dark:placeholder:text-[#8E7A68] focus:border-[#5C735B] dark:focus:border-[#9FC29D] focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                {/* Font selector */}
-                <div>
-                  <span className="block text-xs font-medium text-[#4A3222] dark:text-[#EFE4D6] mb-1.5">
-                    {t.customizer.fontLabel}
-                  </span>
-                  <div className="grid grid-cols-3 gap-2">
-                    {ENGRAVING_FONTS.map((f) => {
-                      const active = f.id === engravingFontId;
-                      return (
-                        <button
-                          key={f.id}
-                          type="button"
-                          onClick={() => setEngravingFontId(f.id)}
-                          className={`rounded-lg py-2 px-2 border text-center transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-[#4A3222] dark:bg-[#E6D7C3] text-[#F9F5F0] dark:text-[#2E1E14] border-[#4A3222] dark:border-[#E6D7C3]'
-                              : 'bg-[#FFFFFF] dark:bg-[#18120E] text-[#4A3222] dark:text-[#EFE4D6] border-[#D9C9B4] dark:border-[#4A3A2E] hover:border-[#4A3222]/60 dark:hover:border-[#E6D7C3]/60'
-                          }`}
-                        >
-                          <span
-                            className="block text-base leading-none mb-1"
-                            style={{ fontFamily: f.family }}
-                          >
-                            Aa
-                          </span>
-                          <span className="block text-[10px] font-medium tracking-wide truncate">
-                            {t.customizer.fontShort[f.id]}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Position + Font Size */}
-                <div className="space-y-3">
-                  <div>
-                    <span className="block text-xs font-medium text-[#4A3222] dark:text-[#EFE4D6] mb-1.5">
-                      {t.customizer.placementLabel}
-                    </span>
-                    <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[#E6D7C3]/70 dark:bg-[#18120E]">
-                      {ENGRAVING_POSITIONS.map((pos) => (
-                        <button
-                          key={pos.id}
-                          type="button"
-                          onClick={() => setEngravingPosition(pos.id)}
-                          className={`py-1.5 px-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap truncate cursor-pointer ${
-                            engravingPosition === pos.id
-                              ? 'bg-[#F9F5F0] dark:bg-[#4A3222] text-[#4A3222] dark:text-[#F9F5F0] shadow-sm'
-                              : 'text-[#6E5544] dark:text-[#CBB69D] hover:text-[#4A3222] dark:hover:text-[#F9F5F0]'
-                          }`}
-                        >
-                          {t.customizer.placementShort[pos.id]}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between text-xs mb-1.5">
-                      <span className="font-medium text-[#4A3222] dark:text-[#EFE4D6]">
-                        {t.customizer.letterSizeLabel}
-                      </span>
-                      <span className="text-[#705A4A] dark:text-[#BCA68E] tabular-nums">
-                        {engravingFontSize}px
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={16}
-                      max={44}
-                      step={1}
-                      value={engravingFontSize}
-                      onChange={(e) => setEngravingFontSize(parseInt(e.target.value, 10))}
-                      className="studio-range"
-                    />
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Live Pricing Summary & Primary Actions */}
+            {/* Live Pricing Summary & Primary Actions (Pinned below scroll container) */}
             <div className="bg-[#4A3222] dark:bg-[#2E2118] dark:border dark:border-[#4A3A2E] text-[#F9F5F0] rounded-2xl p-5 sm:p-6">
               <div className="space-y-2 text-sm pb-4 border-b border-[#F9F5F0]/15">
                 <div className="flex items-center justify-between text-[#E6D7C3]">
@@ -1292,13 +1658,26 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
                   <span className="tabular-nums font-medium">${selectedSize.basePrice}.00</span>
                 </div>
                 <div className="flex items-center justify-between text-[#E6D7C3]">
-                  <span>{t.customizer.summaryInlayLine}</span>
+                  <span>
+                    {t.customizer.summaryInlayLine} (
+                    {logoPlacement === 'side'
+                      ? lang === 'vi'
+                        ? 'bên cạnh'
+                        : 'side'
+                      : lang === 'vi'
+                        ? 'trong lòng'
+                        : 'inside'}
+                    )
+                  </span>
                   <span className="tabular-nums font-medium">
                     {inlayFee > 0 ? `+$${inlayFee}.00` : '—'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-[#E6D7C3]">
-                  <span>{t.customizer.summaryEngravingLine}</span>
+                  <span>
+                    {t.customizer.summaryEngravingLine} (
+                    {lang === 'vi' ? 'mặt trước' : 'front'})
+                  </span>
                   <span className="tabular-nums font-medium">
                     {engravingFee > 0 ? `+$${engravingFee}.00` : '—'}
                   </span>

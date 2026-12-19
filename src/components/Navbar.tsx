@@ -48,8 +48,13 @@ export function Navbar({ onOpenQr }: NavbarProps) {
               />
             </span>
           </span>
-          <span className="font-serif-display text-2xl sm:text-[28px] font-semibold tracking-tight text-[#4A3222] dark:text-[#F9F5F0] whitespace-nowrap">
-            Gáo Xanh
+          <span className="flex flex-col leading-none">
+            <span className="font-serif-display text-xl sm:text-[26px] font-semibold tracking-tight text-[#4A3222] dark:text-[#F9F5F0] whitespace-nowrap">
+              Gáo Xanh
+            </span>
+            <span className="mt-0.5 text-[10px] sm:text-[11px] font-medium tracking-[0.04em] text-[#5C735B] dark:text-[#9FC29D] whitespace-nowrap">
+              Dám nghĩ dám làm
+            </span>
           </span>
         </a>
 
