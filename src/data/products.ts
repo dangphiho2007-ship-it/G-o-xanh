@@ -19,15 +19,6 @@ export const PRODUCT_CATEGORIES: ProductCategory[] = [
 
 export const BOWL_SIZE_OPTIONS: BowlSizeOption[] = [
   {
-    id: 'small',
-    label: 'Small',
-    diameterCm: 12,
-    radiusCm: 6,
-    capacityMl: 450,
-    basePrice: 100000,
-    visualScale: 0.78,
-  },
-  {
     id: 'medium',
     label: 'Medium',
     diameterCm: 14,
@@ -42,12 +33,12 @@ export const BOWL_SIZE_OPTIONS: BowlSizeOption[] = [
     diameterCm: 16,
     radiusCm: 8,
     capacityMl: 900,
-    basePrice: 100000,
+    basePrice: 120000,
     visualScale: 1.0,
   },
 ];
 
-// Flat all-inclusive custom bowl pricing: 100.000₫ (includes interior art & front engraving + brand logo)
+// All-inclusive custom bowl pricing: Medium 100.000₫, Large 120.000₫ (includes interior art & front engraving + brand logo)
 export const IMAGE_INLAY_FEE = 0;
 export const ENGRAVING_FEE = 0;
 export const FREE_SHIPPING_THRESHOLD = 150000;
@@ -143,7 +134,7 @@ export const PRODUCTS: Product[] = [
     ],
     ecoImpact: 'Handcrafted in small coastal batches supporting family-owned shell artisans.',
     customizable: true,
-    defaultBowlSize: 'small',
+    defaultBowlSize: 'medium',
   },
   {
     id: 'jumbo-soup-bowl',

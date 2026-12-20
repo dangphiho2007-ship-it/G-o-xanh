@@ -216,8 +216,10 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
 
   // Sync preferred size when user clicks "Customize Similar Bowl" from catalog
   useEffect(() => {
-    if (preferredSize) {
+    if (preferredSize && BOWL_SIZE_OPTIONS.some((opt) => opt.id === preferredSize)) {
       setSizeId(preferredSize);
+    } else if (preferredSize) {
+      setSizeId('medium');
     }
   }, [preferredSize]);
 
@@ -294,7 +296,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
   }, []);
 
   const selectedSize = useMemo(
-    () => BOWL_SIZE_OPTIONS.find((s) => s.id === sizeId) || BOWL_SIZE_OPTIONS[1],
+    () => BOWL_SIZE_OPTIONS.find((s) => s.id === sizeId) || BOWL_SIZE_OPTIONS[0],
     [sizeId]
   );
 
@@ -897,7 +899,7 @@ export function BowlCustomizer({ preferredSize }: BowlCustomizerProps) {
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {BOWL_SIZE_OPTIONS.map((opt) => {
               const active = opt.id === sizeId;
               return (
